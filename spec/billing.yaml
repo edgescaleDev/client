@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale Billing API
   version: 0.1.0
-  x-source: 714f7c3fc02c34a48e5e3a3abbf2ec4af83e411b
+  x-source: 12419b418338f03fdea2c458d168a1b8631787a2
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
@@ -485,6 +485,37 @@ paths:
         default:
           $ref: '#/components/responses/Failure'
       summary: List invoices
+    post:
+      description: |
+        Issues an invoice at once for things billed once, outside any plan,
+        such as an installation. It is due by the customer's payment terms.
+        The reference is your own and makes this safe to send again: the same
+        reference returns the first invoice, and a reference reused for
+        another customer or other lines is a 409, as is one that differs from
+        an earlier one only in case. Coupons and the customer's credit don't
+        apply to it.
+      operationId: issueInvoice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceBody'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/Invoice'
+                    type: object
+          description: The invoice, with its lines, as getInvoice returns it
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Issue an invoice for lines you name
   /v1/billing/invoices/{invoice}:
     get:
       operationId: getInvoice
@@ -1915,6 +1946,40 @@ components:
         - due
         - to_refund
         - issued_at
+      type: object
+    InvoiceBody:
+      properties:
+        customer:
+          type: string
+        lines:
+          items:
+            $ref: '#/components/schemas/InvoiceBodyLine'
+          minItems: 1
+          type: array
+        reference:
+          description: Your own reference for the invoice, unique in the project, with no spaces at either end.
+          maxLength: 255
+          type: string
+      required:
+        - reference
+        - customer
+        - lines
+      type: object
+    InvoiceBodyLine:
+      properties:
+        description:
+          description: Printed on the invoice as you wrote it.
+          minLength: 1
+          type: string
+        quantity:
+          default: 1
+          minimum: 1
+          type: integer
+        unit_price:
+          $ref: '#/components/schemas/Money'
+      required:
+        - description
+        - unit_price
       type: object
     InvoiceLine:
       properties:
