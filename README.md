@@ -80,6 +80,7 @@ if errors.As(err, &e) && e.Has(1007) {
 | 1003 | 404 | not found |
 | 1004 | 400 | a request that can't be read |
 | 1005 | 422 | an invalid field |
+| 1006 | 409 | a conflict, such as your reference already used for another invoice or payment |
 | 1007 | 429 | too many, with `RetryAfter` |
 | 1008 | 503 | briefly unavailable, with `RetryAfter` |
 
