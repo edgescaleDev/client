@@ -953,6 +953,23 @@ type Invoice struct {
 // InvoiceStatus paid: nothing is due, by payments or credit notes.
 type InvoiceStatus string
 
+// InvoiceBody defines model for InvoiceBody.
+type InvoiceBody struct {
+	Customer string            `json:"customer"`
+	Lines    []InvoiceBodyLine `json:"lines"`
+
+	// Reference Your own reference for the invoice, unique in the project, with no spaces at either end.
+	Reference string `json:"reference"`
+}
+
+// InvoiceBodyLine defines model for InvoiceBodyLine.
+type InvoiceBodyLine struct {
+	// Description Printed on the invoice as you wrote it.
+	Description string `json:"description"`
+	Quantity    *int   `json:"quantity,omitempty"`
+	UnitPrice   Money  `json:"unit_price"`
+}
+
 // InvoiceLine defines model for InvoiceLine.
 type InvoiceLine struct {
 	Amount      Money     `json:"amount"`
@@ -1614,6 +1631,9 @@ type RecordEventsJSONRequestBody RecordEventsJSONBody
 // PutFeatureJSONRequestBody defines body for PutFeature for application/json ContentType.
 type PutFeatureJSONRequestBody = FeatureBody
 
+// IssueInvoiceJSONRequestBody defines body for IssueInvoice for application/json ContentType.
+type IssueInvoiceJSONRequestBody = InvoiceBody
+
 // StartCheckoutJSONRequestBody defines body for StartCheckout for application/json ContentType.
 type StartCheckoutJSONRequestBody = CheckoutBody
 
@@ -1909,6 +1929,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/billing/invoices (the `ListInvoices` operationId).
 	ListInvoices(ctx context.Context, params *ListInvoicesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IssueInvoiceWithBody Issue an invoice for lines you name
+	//
+	// Issues an invoice at once for things billed once, outside any plan,
+	// such as an installation. It is due by the customer's payment terms.
+	// The reference is your own and makes this safe to send again: the same
+	// reference returns the first invoice, and a reference reused for
+	// another customer or other lines is a 409, as is one that differs from
+	// an earlier one only in case. Coupons and the customer's credit don't
+	// apply to it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/billing/invoices (the `IssueInvoice` operationId).
+	IssueInvoiceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IssueInvoice Issue an invoice for lines you name
+	//
+	// Issues an invoice at once for things billed once, outside any plan,
+	// such as an installation. It is due by the customer's payment terms.
+	// The reference is your own and makes this safe to send again: the same
+	// reference returns the first invoice, and a reference reused for
+	// another customer or other lines is a 409, as is one that differs from
+	// an earlier one only in case. Coupons and the customer's credit don't
+	// apply to it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/billing/invoices (the `IssueInvoice` operationId).
+	IssueInvoice(ctx context.Context, body IssueInvoiceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInvoice Get an invoice
 	//
@@ -2771,6 +2821,56 @@ func (c *Client) PutFeature(ctx context.Context, code Code, body PutFeatureJSONR
 // Corresponds with GET /v1/billing/invoices (the `ListInvoices` operationId).
 func (c *Client) ListInvoices(ctx context.Context, params *ListInvoicesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListInvoicesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IssueInvoiceWithBody Issue an invoice for lines you name
+//
+// Issues an invoice at once for things billed once, outside any plan,
+// such as an installation. It is due by the customer's payment terms.
+// The reference is your own and makes this safe to send again: the same
+// reference returns the first invoice, and a reference reused for
+// another customer or other lines is a 409, as is one that differs from
+// an earlier one only in case. Coupons and the customer's credit don't
+// apply to it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/billing/invoices (the `IssueInvoice` operationId).
+func (c *Client) IssueInvoiceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssueInvoiceRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IssueInvoice Issue an invoice for lines you name
+//
+// Issues an invoice at once for things billed once, outside any plan,
+// such as an installation. It is due by the customer's payment terms.
+// The reference is your own and makes this safe to send again: the same
+// reference returns the first invoice, and a reference reused for
+// another customer or other lines is a 409, as is one that differs from
+// an earlier one only in case. Coupons and the customer's credit don't
+// apply to it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/billing/invoices (the `IssueInvoice` operationId).
+func (c *Client) IssueInvoice(ctx context.Context, body IssueInvoiceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssueInvoiceRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4581,6 +4681,46 @@ func NewListInvoicesRequest(server string, params *ListInvoicesParams) (*http.Re
 	return req, nil
 }
 
+// NewIssueInvoiceRequest calls the generic IssueInvoice builder with application/json body
+func NewIssueInvoiceRequest(server string, body IssueInvoiceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewIssueInvoiceRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewIssueInvoiceRequestWithBody constructs an http.Request for the IssueInvoice method, with any body, and a specified content type
+func NewIssueInvoiceRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/billing/invoices")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInvoiceRequest constructs an http.Request for the GetInvoice method
 func NewGetInvoiceRequest(server string, invoice InvoiceId) (*http.Request, error) {
 	var err error
@@ -6224,6 +6364,36 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/billing/invoices (the `ListInvoices` operationId).
 	ListInvoicesWithResponse(ctx context.Context, params *ListInvoicesParams, reqEditors ...RequestEditorFn) (*ListInvoicesResponse, error)
 
+	// IssueInvoiceWithBodyWithResponse Issue an invoice for lines you name
+	//
+	// Issues an invoice at once for things billed once, outside any plan,
+	// such as an installation. It is due by the customer's payment terms.
+	// The reference is your own and makes this safe to send again: the same
+	// reference returns the first invoice, and a reference reused for
+	// another customer or other lines is a 409, as is one that differs from
+	// an earlier one only in case. Coupons and the customer's credit don't
+	// apply to it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/billing/invoices (the `IssueInvoice` operationId).
+	IssueInvoiceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueInvoiceResponse, error)
+
+	// IssueInvoiceWithResponse Issue an invoice for lines you name
+	//
+	// Issues an invoice at once for things billed once, outside any plan,
+	// such as an installation. It is due by the customer's payment terms.
+	// The reference is your own and makes this safe to send again: the same
+	// reference returns the first invoice, and a reference reused for
+	// another customer or other lines is a 409, as is one that differs from
+	// an earlier one only in case. Coupons and the customer's credit don't
+	// apply to it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/billing/invoices (the `IssueInvoice` operationId).
+	IssueInvoiceWithResponse(ctx context.Context, body IssueInvoiceJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueInvoiceResponse, error)
+
 	// GetInvoiceWithResponse Get an invoice
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -7833,6 +8003,68 @@ func (r ListInvoicesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListInvoicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type IssueInvoiceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Errors   []Message `json:"errors"`
+		Messages []Message `json:"messages"`
+		Result   Invoice   `json:"result"`
+
+		// Success True on a 2xx and false otherwise.
+		Success bool `json:"success"`
+	}
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r IssueInvoiceResponse) GetJSON200() *struct {
+	Errors   []Message `json:"errors"`
+	Messages []Message `json:"messages"`
+	Result   Invoice   `json:"result"`
+
+	// Success True on a 2xx and false otherwise.
+	Success bool `json:"success"`
+} {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r IssueInvoiceResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r IssueInvoiceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r IssueInvoiceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r IssueInvoiceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r IssueInvoiceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -10224,6 +10456,48 @@ func (c *ClientWithResponses) ListInvoicesWithResponse(ctx context.Context, para
 	return ParseListInvoicesResponse(rsp)
 }
 
+// IssueInvoiceWithBodyWithResponse Issue an invoice for lines you name
+//
+// Issues an invoice at once for things billed once, outside any plan,
+// such as an installation. It is due by the customer's payment terms.
+// The reference is your own and makes this safe to send again: the same
+// reference returns the first invoice, and a reference reused for
+// another customer or other lines is a 409, as is one that differs from
+// an earlier one only in case. Coupons and the customer's credit don't
+// apply to it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/billing/invoices (the `IssueInvoice` operationId).
+func (c *ClientWithResponses) IssueInvoiceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssueInvoiceResponse, error) {
+	rsp, err := c.IssueInvoiceWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIssueInvoiceResponse(rsp)
+}
+
+// IssueInvoiceWithResponse Issue an invoice for lines you name
+//
+// Issues an invoice at once for things billed once, outside any plan,
+// such as an installation. It is due by the customer's payment terms.
+// The reference is your own and makes this safe to send again: the same
+// reference returns the first invoice, and a reference reused for
+// another customer or other lines is a 409, as is one that differs from
+// an earlier one only in case. Coupons and the customer's credit don't
+// apply to it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/billing/invoices (the `IssueInvoice` operationId).
+func (c *ClientWithResponses) IssueInvoiceWithResponse(ctx context.Context, body IssueInvoiceJSONRequestBody, reqEditors ...RequestEditorFn) (*IssueInvoiceResponse, error) {
+	rsp, err := c.IssueInvoice(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIssueInvoiceResponse(rsp)
+}
+
 // GetInvoiceWithResponse Get an invoice
 //
 // Returns a wrapper object for the known response body format(s).
@@ -11696,6 +11970,46 @@ func ParseListInvoicesResponse(rsp *http.Response) (*ListInvoicesResponse, error
 			Messages   []Message `json:"messages"`
 			Result     []Invoice `json:"result"`
 			ResultInfo PageInfo  `json:"result_info"`
+
+			// Success True on a 2xx and false otherwise.
+			Success bool `json:"success"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseIssueInvoiceResponse parses an HTTP response from a IssueInvoiceWithResponse call
+func ParseIssueInvoiceResponse(rsp *http.Response) (*IssueInvoiceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &IssueInvoiceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Errors   []Message `json:"errors"`
+			Messages []Message `json:"messages"`
+			Result   Invoice   `json:"result"`
 
 			// Success True on a 2xx and false otherwise.
 			Success bool `json:"success"`
