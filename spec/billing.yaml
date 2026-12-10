@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale Billing API
   version: 0.1.0
-  x-source: 12419b418338f03fdea2c458d168a1b8631787a2
+  x-source: 234ee533fad8e958d3db07b26a077144732a46b2
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
