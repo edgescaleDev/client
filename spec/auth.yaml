@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale Identity API
   version: 0.1.0
-  x-source: 12419b418338f03fdea2c458d168a1b8631787a2
+  x-source: 234ee533fad8e958d3db07b26a077144732a46b2
 servers:
   - url: https://{uid}.auth.apisdomain.dev
     variables:
@@ -1027,6 +1027,7 @@ components:
           example: someone@example.com
           type: string
         email_verified:
+          description: 'true vouches for the email, the new one or the one they have. An email is unverified only by changing it: false on the one they have is a 422.'
           type: boolean
         password:
           type: string
