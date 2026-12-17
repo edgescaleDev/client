@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale Scan API
   version: 0.1.0
-  x-source: ea28020cf72b92e3010b9ab08342deaf6f4af64c
+  x-source: fcb67cd49dcfb18bf9be5930fba6d3e71f6f26bd
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
