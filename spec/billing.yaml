@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale Billing API
   version: 0.1.0
-  x-source: 63df427156e7a368d1b98eb9ef5d966146624ac5
+  x-source: 3e0a3b4a83798bd90b139c8ca191a11ee4ecf9c5
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
@@ -2194,6 +2194,12 @@ components:
             - reserve
             - allow
           type: string
+        unpaid_catch_ups:
+          description: 'What a subscription made with a starts_at before today, on a plan with pay_first, does while its catch_up_invoice is unpaid. hold, the default: it gives nothing until that invoice is paid, and then the others issued the day it was made. lock: it gives its plan at once, and the catch-up is like any other invoice: the lock decides. Omitted on a PUT, it stays as it is.'
+          enum:
+            - hold
+            - lock
+          type: string
         unpaid_upgrades:
           description: 'What an upgrade does once its invoice is past due, unpaid. revert, the default: billing takes it back, so the customer keeps the plan they paid for to the period''s end, and renews on it. lock: the invoice is like any other, and the lock decides. Omitted on a PUT, it stays as it is.'
           enum:
@@ -2482,6 +2488,10 @@ components:
     Subscription:
       allOf:
         - properties:
+            catch_up_invoice:
+              description: 'Made with a starts_at before today: the invoice for the periods before today, issued as it was made. Absent on any other.'
+              readOnly: true
+              type: string
             id:
               type: string
             next_plan:
@@ -2545,9 +2555,15 @@ components:
           minimum: 0
           type: integer
         starts_at:
-          description: Omit to start now.
+          description: 'Omit to start now. A day before today, in UTC, starts a new subscription back then, on a plan without a trial and continuing none: the periods since are billed at once, on the invoice in catch_up_invoice, from the plan''s prices or from terms, and the rest of the current period as any start bills it. On the first day of one of its periods, it''s refused from 23:00 UTC.'
           format: date-time
           type: string
+        terms:
+          description: 'Read only as a subscription with a starts_at before today is made: what the time from starts_at to the end of the current period cost, in place of the plan''s prices, and how it was paid. The terms run in order from starts_at''s day, without gaps or overlaps, in the plan''s currency. Each is a line on the catch-up invoice. What the plan bills itself for the rest of the current period comes off the last ones, and is credited where they cost less. A paid term''s payment is recorded as POST /invoices/{invoice}/payments records one: on the catch-up, and its share of the period''s own invoice there, under its reference plus /rest.'
+          items:
+            $ref: '#/components/schemas/Term'
+          type: array
+          writeOnly: true
       required:
         - customer
         - plan
@@ -2590,6 +2606,39 @@ components:
         - currency
         - billing_since
         - invoices
+      type: object
+    Term:
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
+        from:
+          description: '00:00 UTC: starts_at''s day, or where the term before ends.'
+          format: date-time
+          type: string
+        payment:
+          $ref: '#/components/schemas/TermPayment'
+        to:
+          description: 00:00 UTC, a day or more after from.
+          format: date-time
+          type: string
+      required:
+        - from
+        - to
+        - amount
+      type: object
+    TermPayment:
+      description: How the term was paid, outside billing. Omit it for a term still due.
+      properties:
+        paid_at:
+          description: When the money moved.
+          format: date-time
+          type: string
+        reference:
+          description: Your own reference for the payment, unique in the project, of up to 195 characters.
+          type: string
+      required:
+        - reference
+        - paid_at
       type: object
     Tier:
       properties:

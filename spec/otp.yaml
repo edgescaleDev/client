@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale OTP API
   version: 0.1.0
-  x-source: 63df427156e7a368d1b98eb9ef5d966146624ac5
+  x-source: 3e0a3b4a83798bd90b139c8ca191a11ee4ecf9c5
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
