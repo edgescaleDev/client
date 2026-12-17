@@ -2,7 +2,7 @@
 
 The Go client for Edgescale's products. It's for your backend:
 
-- **billing, OTP, OCR and scan** take your project's platform key
+- **billing, OTP, OCR, scan and CRM** take your project's platform key
 - **auth's server API** takes a server app's secret, or the key with auth access
 
 ```bash
@@ -22,17 +22,17 @@ plans, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil))
 ```
 
 `k3x9m2q7pa` is the project's uid, from its Settings in the dashboard. Every call goes to the project's own host:
-`{uid}.projects.apisdomain.dev` for billing, OTP, OCR and scan, and `{uid}.auth.apisdomain.dev` for auth.
+`{uid}.projects.apisdomain.dev` for billing, OTP, OCR, scan and CRM, and `{uid}.auth.apisdomain.dev` for auth.
 
-Each product is a package generated from its public spec, in [`spec/`](spec): `billing`, `otp`, `ocr`, `scan` and `auth`. Their calls
+Each product is a package generated from its public spec, in [`spec/`](spec): `billing`, `otp`, `ocr`, `scan`, `crm` and `auth`. Their calls
 return an `*http.Response`. `client.Decode` reads the answer into the type you name, or returns an `*client.Error`.
 
 ## Keys and staging
 
 - **A project is one environment.** Build and test against a second project, such as staging, with its own uid and
   keys.
-- **A test key, `eds_ak_test_…`,** is for a product's test mode, such as OTP's test numbers. Billing, OCR and scan have
-  no test mode, and refuse one with a 403.
+- **A test key, `eds_ak_test_…`,** is for a product's test mode, such as OTP's test numbers. Billing, OCR, scan and CRM
+  have no test mode, and refuse one with a 403.
 
 ## OCR
 
@@ -88,6 +88,34 @@ res, err := client.Decode[scan.Scan](c.Scan.ScanUrl(ctx, scan.ScanUrl{Url: presi
 scan at once from the project is a `429` with `RetryAfter`. Each scan leaves a record for 90 days, by its id
 (`GetScan`) or the file's SHA-256 (`ListScans`). To test detection, scan the
 [EICAR test file](https://www.eicar.org/download-anti-malware-testfile/).
+
+## CRM
+
+CRM keeps the project's contacts, companies, deals, notes and tasks, and the relations between them. A record is
+`crm.Record`: its `Id` and times, and every field of its object by name, custom ones included, through `Get`:
+
+```go
+phones := crm.Filter{"phones": "+9647701234567"}
+contacts, err := client.Decode[[]crm.Record](c.CRM.ListRecords(ctx, "contacts", &crm.ListRecordsParams{Filter: &phones}))
+if len(contacts) > 0 {
+	name, _ := contacts[0].Get("first_name")
+}
+```
+
+A record's values are a map of its fields by name. A field the object hasn't is a `422`, and a contact's email or a
+company's domain another record has is a `409`:
+
+```go
+rec, err := client.Decode[crm.Record](c.CRM.CreateRecord(ctx, "contacts", crm.CreateRecordJSONRequestBody{
+	"first_name": "Ali",
+	"emails":     []string{"ali@example.com"},
+	"tier":       "gold", // a custom field
+}))
+```
+
+`UpdateRecord` changes only the fields it's sent, and `nil` empties one. `ListObjects` answers the project's objects
+and their fields, and `AddField` adds a custom field. Deleting a record is soft: `ListDeletedRecords` and
+`RestoreRecord` bring it back, and `GetTimeline` answers its history.
 
 ## Auth's server API
 
@@ -158,7 +186,7 @@ a, err := client.Read[[]billing.Plan](c.Billing.ListPlans(ctx, &billing.ListPlan
 
 ## Webhooks
 
-Billing's webhooks to you are [Standard Webhooks](https://www.standardwebhooks.com). Verify them with its Go library,
+Billing's and CRM's webhooks to you are [Standard Webhooks](https://www.standardwebhooks.com). Verify them with its Go library,
 `github.com/standard-webhooks/standard-webhooks/libraries/go`:
 
 ```go
