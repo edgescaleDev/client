@@ -295,8 +295,9 @@ type ClientInterface interface {
 	// `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
 	// work, and an object's `additionalProperties` can only be `false`.
 	//
-	// With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
-	// delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+	// With a `webhook_url`, the answer is `202` with the extraction's `id`. The result is then `POST`ed to
+	// the URL as `extraction.completed` or `extraction.failed`, signed with Standard Webhooks with the
+	// project's webhook secret. `409` is a `webhook_url` before the project has a webhook secret.
 	//
 	// `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
 	// schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
@@ -322,8 +323,9 @@ type ClientInterface interface {
 	// `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
 	// work, and an object's `additionalProperties` can only be `false`.
 	//
-	// With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
-	// delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+	// With a `webhook_url`, the answer is `202` with the extraction's `id`. The result is then `POST`ed to
+	// the URL as `extraction.completed` or `extraction.failed`, signed with Standard Webhooks with the
+	// project's webhook secret. `409` is a `webhook_url` before the project has a webhook secret.
 	//
 	// `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
 	// schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
@@ -372,8 +374,9 @@ type ClientInterface interface {
 // `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
 // work, and an object's `additionalProperties` can only be `false`.
 //
-// With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
-// delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+// With a `webhook_url`, the answer is `202` with the extraction's `id`. The result is then `POST`ed to
+// the URL as `extraction.completed` or `extraction.failed`, signed with Standard Webhooks with the
+// project's webhook secret. `409` is a `webhook_url` before the project has a webhook secret.
 //
 // `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
 // schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
@@ -409,8 +412,9 @@ func (c *Client) ExtractWithBody(ctx context.Context, contentType string, body i
 // `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
 // work, and an object's `additionalProperties` can only be `false`.
 //
-// With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
-// delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+// With a `webhook_url`, the answer is `202` with the extraction's `id`. The result is then `POST`ed to
+// the URL as `extraction.completed` or `extraction.failed`, signed with Standard Webhooks with the
+// project's webhook secret. `409` is a `webhook_url` before the project has a webhook secret.
 //
 // `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
 // schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
@@ -702,8 +706,9 @@ type ClientWithResponsesInterface interface {
 	// `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
 	// work, and an object's `additionalProperties` can only be `false`.
 	//
-	// With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
-	// delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+	// With a `webhook_url`, the answer is `202` with the extraction's `id`. The result is then `POST`ed to
+	// the URL as `extraction.completed` or `extraction.failed`, signed with Standard Webhooks with the
+	// project's webhook secret. `409` is a `webhook_url` before the project has a webhook secret.
 	//
 	// `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
 	// schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
@@ -729,8 +734,9 @@ type ClientWithResponsesInterface interface {
 	// `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
 	// work, and an object's `additionalProperties` can only be `false`.
 	//
-	// With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
-	// delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+	// With a `webhook_url`, the answer is `202` with the extraction's `id`. The result is then `POST`ed to
+	// the URL as `extraction.completed` or `extraction.failed`, signed with Standard Webhooks with the
+	// project's webhook secret. `409` is a `webhook_url` before the project has a webhook secret.
 	//
 	// `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
 	// schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
@@ -1036,8 +1042,9 @@ func (r MakeWebhookSecretResponse) ContentType() string {
 // `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
 // work, and an object's `additionalProperties` can only be `false`.
 //
-// With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
-// delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+// With a `webhook_url`, the answer is `202` with the extraction's `id`. The result is then `POST`ed to
+// the URL as `extraction.completed` or `extraction.failed`, signed with Standard Webhooks with the
+// project's webhook secret. `409` is a `webhook_url` before the project has a webhook secret.
 //
 // `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
 // schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
@@ -1069,8 +1076,9 @@ func (c *ClientWithResponses) ExtractWithBodyWithResponse(ctx context.Context, c
 // `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
 // work, and an object's `additionalProperties` can only be `false`.
 //
-// With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
-// delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+// With a `webhook_url`, the answer is `202` with the extraction's `id`. The result is then `POST`ed to
+// the URL as `extraction.completed` or `extraction.failed`, signed with Standard Webhooks with the
+// project's webhook secret. `409` is a `webhook_url` before the project has a webhook secret.
 //
 // `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
 // schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
