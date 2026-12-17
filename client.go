@@ -1,6 +1,6 @@
-// Package client calls Edgescale's products from a backend: billing, OTP and
-// OCR with the project's platform key, and auth's server API with a server
-// app's secret or the key.
+// Package client calls Edgescale's products from a backend: billing, OTP, OCR
+// and scan with the project's platform key, and auth's server API with a
+// server app's secret or the key.
 //
 //	c, err := client.New("k3x9m2q7pa", client.WithKey(os.Getenv("EDGESCALE_KEY")))
 //	plans, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil))
@@ -18,6 +18,7 @@ import (
 	"github.com/edgescaleDev/client/billing"
 	"github.com/edgescaleDev/client/ocr"
 	"github.com/edgescaleDev/client/otp"
+	"github.com/edgescaleDev/client/scan"
 )
 
 // Client is one project's products, each the generated client of its spec.
@@ -25,6 +26,7 @@ type Client struct {
 	Billing billing.ClientInterface // takes the key
 	OTP     otp.ClientInterface     // takes the key
 	OCR     ocr.ClientInterface     // takes the key
+	Scan    scan.ClientInterface    // takes the key
 	Auth    auth.ClientInterface    // takes the server secret, or the key when there's no secret
 }
 
@@ -84,14 +86,18 @@ func New(uid string, opts ...Option) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	s, err := scan.NewClient(projects, scan.WithHTTPClient(o.hc), scan.WithRequestEditorFn(o.bearer))
+	if err != nil {
+		return nil, err
+	}
 	a, err := auth.NewClient("https://"+uid+".auth."+o.zone, auth.WithHTTPClient(o.hc), auth.WithRequestEditorFn(o.auth))
 	if err != nil {
 		return nil, err
 	}
-	return &Client{Billing: b, OTP: t, OCR: r, Auth: a}, nil
+	return &Client{Billing: b, OTP: t, OCR: r, Scan: s, Auth: a}, nil
 }
 
-// bearer sends the key, which billing, OTP and OCR take.
+// bearer sends the key, which billing, OTP, OCR and scan take.
 func (o *options) bearer(_ context.Context, r *http.Request) error {
 	if o.key != "" {
 		r.Header.Set("Authorization", "Bearer "+o.key)

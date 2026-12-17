@@ -1,0 +1,280 @@
+openapi: 3.0.3
+info:
+  title: Edgescale Scan API
+  version: 0.1.0
+  x-source: ea28020cf72b92e3010b9ab08342deaf6f4af64c
+servers:
+  - url: https://{uid}.projects.apisdomain.dev
+    variables:
+      uid:
+        default: k3x9m2q7pa
+        description: The project's uid, in its Settings.
+security:
+  - apiKey: []
+paths:
+  /v1/scan/files:
+    post:
+      description: |
+        The body is the file, with any `Content-Type`, not multipart. `413` is a body over 100,000,000 bytes,
+        refused before any of it is scanned when its `Content-Length` says so. `429` is a third scan at once
+        from the project, with `Retry-After`. `503` is clamd unavailable, or a scan that took longer than 90
+        seconds; nothing is recorded.
+      operationId: scanFile
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              format: binary
+              type: string
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/Scan'
+                    type: object
+          description: The scan's record
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Scan the request's body, the file itself as raw bytes. Needs scan write.
+  /v1/scan/scans:
+    get:
+      operationId: listScans
+      parameters:
+        - description: A file's SHA-256, in lowercase hex, for its records alone.
+          in: query
+          name: sha256
+          schema:
+            pattern: ^[0-9a-f]{64}$
+            type: string
+        - in: query
+          name: page
+          schema:
+            default: 1
+            minimum: 1
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        items:
+                          $ref: '#/components/schemas/Scan'
+                        type: array
+                      result_info:
+                        $ref: '#/components/schemas/PageInfo'
+                    required:
+                      - result_info
+                    type: object
+          description: The records, a page of them
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: The project's records, or one file's by its SHA-256, newest first. Needs scan read.
+  /v1/scan/scans/{id}:
+    get:
+      operationId: getScan
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/Scan'
+                    type: object
+          description: The record
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: One record, by its id. Another project's is `404`. Needs scan read.
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+  /v1/scan/urls:
+    post:
+      description: |
+        The platform downloads the file itself and streams it to clamd; it's never stored. Only `https`, at
+        most 3 redirects, and only public addresses. `422` is a download that failed, with why: the URL's own
+        status, over 100 MB, not a public address, or past the time limit. The record keeps only the URL's
+        host.
+      operationId: scanUrl
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanUrl'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/Scan'
+                    type: object
+          description: The scan's record
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Download a file from an https URL, such as a bucket's presigned URL, and scan it. Needs scan write.
+components:
+  responses:
+    Failure:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    nullable: true
+                type: object
+      description: A failure. `success` is false and `result` is null.
+  schemas:
+    Envelope:
+      properties:
+        errors:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+        messages:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+        success:
+          type: boolean
+      required:
+        - success
+        - errors
+        - messages
+        - result
+      type: object
+    Message:
+      properties:
+        code:
+          minimum: 1000
+          type: integer
+        documentation_url:
+          format: uri
+          type: string
+        message:
+          type: string
+        source:
+          properties:
+            pointer:
+              description: A JSON Pointer to the field at fault.
+              type: string
+          type: object
+      required:
+        - code
+        - message
+      type: object
+    PageInfo:
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+        total_pages:
+          type: integer
+      required:
+        - page
+        - per_page
+        - count
+        - total_count
+        - total_pages
+      type: object
+    Scan:
+      properties:
+        id:
+          format: uuid
+          type: string
+        reason:
+          description: 'For not_scanned: an archive over clamd''s limits, or an encrypted one.'
+          enum:
+            - limits_exceeded
+            - encrypted
+          type: string
+          x-enum-varnames:
+            - ReasonLimitsExceeded
+            - ReasonEncrypted
+        scanned_at:
+          format: date-time
+          type: string
+        sha256:
+          description: The file's SHA-256, in lowercase hex.
+          type: string
+        size:
+          description: The file's bytes.
+          format: int64
+          type: integer
+        source:
+          description: upload, or the URL's host.
+          type: string
+        status:
+          description: '`not_scanned`: the scan ran but couldn''t finish. Treat it as not clean.'
+          enum:
+            - clean
+            - infected
+            - not_scanned
+          type: string
+          x-enum-varnames:
+            - StatusClean
+            - StatusInfected
+            - StatusNotScanned
+        version:
+          description: clamd's engine and daily signatures, such as 1.5.4/28193.
+          type: string
+        virus:
+          description: The signature's name, for infected, such as Eicar-Test-Signature.
+          type: string
+      required:
+        - id
+        - status
+        - sha256
+        - size
+        - source
+        - version
+        - scanned_at
+      type: object
+    ScanUrl:
+      properties:
+        url:
+          description: An https URL, such as a presigned one. It's sent in the body so it stays out of logs.
+          format: uri
+          type: string
+      required:
+        - url
+      type: object
+  securitySchemes:
+    apiKey:
+      description: A platform API key, `eds_ak_…`, listing the project, with scan access. Test keys are refused.
+      scheme: bearer
+      type: http
