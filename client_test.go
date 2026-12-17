@@ -15,6 +15,7 @@ import (
 	"github.com/edgescaleDev/client/billing"
 	"github.com/edgescaleDev/client/ocr"
 	"github.com/edgescaleDev/client/otp"
+	"github.com/edgescaleDev/client/scan"
 )
 
 // recorder keeps each request it's sent, and answers every one with status
@@ -46,8 +47,8 @@ type tracked struct {
 func (b *tracked) Close() error { b.closed = true; return nil }
 
 // TestHeaders checks where each product's calls go, and that each gets the
-// credential it takes: the key on billing, OTP and OCR; the server secret as the
-// bearer on auth's server API and as Edgescale-Server-Secret on the rest.
+// credential it takes: the key on billing, OTP, OCR and scan; the server secret
+// as the bearer on auth's server API and as Edgescale-Server-Secret on the rest.
 func TestHeaders(t *testing.T) {
 	ctx := context.Background()
 	newClient := func(t *testing.T, opts ...client.Option) (*client.Client, *recorder) {
@@ -61,7 +62,7 @@ func TestHeaders(t *testing.T) {
 	}
 	last := func(r *recorder) *http.Request { return r.reqs[len(r.reqs)-1] }
 
-	t.Run("a key, on billing, OTP and OCR", func(t *testing.T) {
+	t.Run("a key, on billing, OTP, OCR and scan", func(t *testing.T) {
 		c, r := newClient(t, client.WithKey("eds_ak_one"))
 		if _, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil)); err != nil {
 			t.Fatal(err)
@@ -83,6 +84,14 @@ func TestHeaders(t *testing.T) {
 		q = last(r)
 		if q.URL.String() != "https://k3x9m2q7pa.projects.apisdomain.dev/v1/ocr/extract" || q.Header.Get("Authorization") != "Bearer eds_ak_one" {
 			t.Fatalf("ocr got %s with %q", q.URL, q.Header.Get("Authorization"))
+		}
+		if _, err := client.Decode[scan.Scan](c.Scan.ScanFileWithBody(ctx, "application/pdf", strings.NewReader("%PDF-1.7"))); err != nil {
+			t.Fatal(err)
+		}
+		q = last(r)
+		if q.URL.String() != "https://k3x9m2q7pa.projects.apisdomain.dev/v1/scan/files" || q.Header.Get("Authorization") != "Bearer eds_ak_one" ||
+			q.Header.Get("Content-Type") != "application/pdf" {
+			t.Fatalf("scan got %s with %v", q.URL, q.Header)
 		}
 	})
 

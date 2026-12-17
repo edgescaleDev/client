@@ -2,7 +2,7 @@
 
 The Go client for Edgescale's products. It's for your backend:
 
-- **billing, OTP and OCR** take your project's platform key
+- **billing, OTP, OCR and scan** take your project's platform key
 - **auth's server API** takes a server app's secret, or the key with auth access
 
 ```bash
@@ -22,17 +22,17 @@ plans, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil))
 ```
 
 `k3x9m2q7pa` is the project's uid, from its Settings in the dashboard. Every call goes to the project's own host:
-`{uid}.projects.apisdomain.dev` for billing, OTP and OCR, and `{uid}.auth.apisdomain.dev` for auth.
+`{uid}.projects.apisdomain.dev` for billing, OTP, OCR and scan, and `{uid}.auth.apisdomain.dev` for auth.
 
-Each product is a package generated from its public spec, in [`spec/`](spec): `billing`, `otp`, `ocr` and `auth`. Their calls
+Each product is a package generated from its public spec, in [`spec/`](spec): `billing`, `otp`, `ocr`, `scan` and `auth`. Their calls
 return an `*http.Response`. `client.Decode` reads the answer into the type you name, or returns an `*client.Error`.
 
 ## Keys and staging
 
 - **A project is one environment.** Build and test against a second project, such as staging, with its own uid and
   keys.
-- **A test key, `eds_ak_test_…`,** is for a product's test mode, such as OTP's test numbers. Billing and OCR have no
-  test mode, and refuse one with a 403.
+- **A test key, `eds_ak_test_…`,** is for a product's test mode, such as OTP's test numbers. Billing, OCR and scan have
+  no test mode, and refuse one with a 403.
 
 ## OCR
 
@@ -62,6 +62,32 @@ res, err := client.Decode[ocr.ExtractResult](c.OCR.ExtractWithBody(ctx, form.For
 
 The answer is `res.Text`, or `res.Fields` when the request has a `schema`. The [OCR guide](https://docs.edgescale.dev/ocr)
 has the schema, webhooks and errors.
+
+## Scan
+
+Scan checks a file for malware with ClamAV, and answers in the same request, within 90 seconds. Send the file itself,
+as the body, up to 100,000,000 bytes:
+
+```go
+f, err := os.Open("upload.pdf")
+if err != nil {
+	return err
+}
+defer f.Close()
+res, err := client.Decode[scan.Scan](c.Scan.ScanFileWithBody(ctx, "application/octet-stream", f))
+```
+
+Or an `https` URL to it, such as a presigned one, which is downloaded and never stored:
+
+```go
+res, err := client.Decode[scan.Scan](c.Scan.ScanUrl(ctx, scan.ScanUrl{Url: presignedURL}))
+```
+
+`res.Status` is `scan.StatusClean`, `scan.StatusInfected` with the signature in `res.Virus`, or
+`scan.StatusNotScanned` when the scan couldn't finish, such as an encrypted archive: treat that as not clean. A third
+scan at once from the project is a `429` with `RetryAfter`. Each scan leaves a record for 90 days, by its id
+(`GetScan`) or the file's SHA-256 (`ListScans`). To test detection, scan the
+[EICAR test file](https://www.eicar.org/download-anti-malware-testfile/).
 
 ## Auth's server API
 
