@@ -2,7 +2,7 @@
 
 The Go client for Edgescale's products. It's for your backend:
 
-- **billing and OTP** take your project's platform key
+- **billing, OTP and OCR** take your project's platform key
 - **auth's server API** takes a server app's secret, or the key with auth access
 
 ```bash
@@ -22,17 +22,46 @@ plans, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil))
 ```
 
 `k3x9m2q7pa` is the project's uid, from its Settings in the dashboard. Every call goes to the project's own host:
-`{uid}.projects.apisdomain.dev` for billing and OTP, and `{uid}.auth.apisdomain.dev` for auth.
+`{uid}.projects.apisdomain.dev` for billing, OTP and OCR, and `{uid}.auth.apisdomain.dev` for auth.
 
-Each product is a package generated from its public spec, in [`spec/`](spec): `billing`, `otp` and `auth`. Their calls
+Each product is a package generated from its public spec, in [`spec/`](spec): `billing`, `otp`, `ocr` and `auth`. Their calls
 return an `*http.Response`. `client.Decode` reads the answer into the type you name, or returns an `*client.Error`.
 
 ## Keys and staging
 
 - **A project is one environment.** Build and test against a second project, such as staging, with its own uid and
   keys.
-- **A test key, `eds_ak_test_…`,** is for a product's test mode, such as OTP's test numbers. Billing has no test
-  mode, and refuses one with a 403.
+- **A test key, `eds_ak_test_…`,** is for a product's test mode, such as OTP's test numbers. Billing and OCR have no
+  test mode, and refuse one with a 403.
+
+## OCR
+
+OCR reads an image or a PDF and answers a prompt about it. Send an `https` URL to the file, such as a presigned one:
+
+```go
+res, err := client.Decode[ocr.ExtractResult](c.OCR.Extract(ctx, ocr.ExtractRequest{
+	Url:    presignedURL,
+	Prompt: "The invoice number and the total",
+}))
+```
+
+Or the file itself, as a form:
+
+```go
+var body bytes.Buffer
+form := multipart.NewWriter(&body)
+part, err := form.CreateFormFile("file", "invoice.pdf")
+if err != nil {
+	return err
+}
+part.Write(pdf)
+form.WriteField("prompt", "The invoice number and the total")
+form.Close()
+res, err := client.Decode[ocr.ExtractResult](c.OCR.ExtractWithBody(ctx, form.FormDataContentType(), &body))
+```
+
+The answer is `res.Text`, or `res.Fields` when the request has a `schema`. The [OCR guide](https://docs.edgescale.dev/ocr)
+has the schema, webhooks and errors.
 
 ## Auth's server API
 

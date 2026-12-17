@@ -13,6 +13,7 @@ import (
 	"github.com/edgescaleDev/client"
 	"github.com/edgescaleDev/client/auth"
 	"github.com/edgescaleDev/client/billing"
+	"github.com/edgescaleDev/client/ocr"
 	"github.com/edgescaleDev/client/otp"
 )
 
@@ -45,7 +46,7 @@ type tracked struct {
 func (b *tracked) Close() error { b.closed = true; return nil }
 
 // TestHeaders checks where each product's calls go, and that each gets the
-// credential it takes: the key on billing and OTP; the server secret as the
+// credential it takes: the key on billing, OTP and OCR; the server secret as the
 // bearer on auth's server API and as Edgescale-Server-Secret on the rest.
 func TestHeaders(t *testing.T) {
 	ctx := context.Background()
@@ -60,7 +61,7 @@ func TestHeaders(t *testing.T) {
 	}
 	last := func(r *recorder) *http.Request { return r.reqs[len(r.reqs)-1] }
 
-	t.Run("a key, on billing and OTP", func(t *testing.T) {
+	t.Run("a key, on billing, OTP and OCR", func(t *testing.T) {
 		c, r := newClient(t, client.WithKey("eds_ak_one"))
 		if _, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil)); err != nil {
 			t.Fatal(err)
@@ -75,6 +76,13 @@ func TestHeaders(t *testing.T) {
 		q = last(r)
 		if q.URL.String() != "https://k3x9m2q7pa.projects.apisdomain.dev/v1/otp/codes" || q.Header.Get("Authorization") != "Bearer eds_ak_one" {
 			t.Fatalf("otp got %s with %q", q.URL, q.Header.Get("Authorization"))
+		}
+		if _, err := client.Decode[ocr.ExtractResult](c.OCR.Extract(ctx, ocr.ExtractRequest{Url: "https://files.example/a.pdf", Prompt: "The total"})); err != nil {
+			t.Fatal(err)
+		}
+		q = last(r)
+		if q.URL.String() != "https://k3x9m2q7pa.projects.apisdomain.dev/v1/ocr/extract" || q.Header.Get("Authorization") != "Bearer eds_ak_one" {
+			t.Fatalf("ocr got %s with %q", q.URL, q.Header.Get("Authorization"))
 		}
 	})
 
