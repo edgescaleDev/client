@@ -1,0 +1,366 @@
+openapi: 3.0.3
+info:
+  title: Edgescale OCR API
+  version: 0.1.0
+  x-source: 136a4256fd5c8a5998ebdf21e6269e6df0814786
+servers:
+  - url: https://{uid}.projects.apisdomain.dev
+    variables:
+      uid:
+        default: k3x9m2q7pa
+        description: The project's uid, in its Settings.
+security:
+  - apiKey: []
+paths:
+  /v1/ocr/extract:
+    post:
+      description: |
+        `multipart/form-data` carries a file; `application/json` carries everything but a file. Exactly one of
+        `file` and `url`. The file's type is read from its bytes: PNG, JPEG, GIF, WebP or PDF.
+
+        A schema holds the answer to it, through the model's structured output: ask for facts and decide in your
+        app, ask for a date rather than a date and time zone, and make fields nullable, so the model answers
+        `null` for what the document doesn't show. It takes `"format": "date"`, type lists such as
+        `["string", "null"]` and local `$ref`s; `oneOf`, `minLength`, `minimum` and external `$ref`s don't
+        work, and an object's `additionalProperties` can only be `false`.
+
+        With a `webhook_url`, the answer is `202` with the extraction's `id`, and the result comes as a
+        delivery (above). `409` is a `webhook_url` before the project has a webhook secret.
+
+        `422` is a field at fault, with its pointer, a URL that couldn't be downloaded, at `/url`, or a file or
+        schema the model refused. `413` is a file over 20 MB. `429` is the project's 201st extraction of the
+        UTC day, with `Retry-After` until midnight UTC. `502` is OCR misconfigured on our side. `503` is
+        reading unavailable, or a read past 90 seconds, with `Retry-After`.
+
+        The file goes to Anthropic's API, which keeps what it's sent for a time, as its terms say. We keep
+        nothing of it.
+      operationId: extract
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExtractForm'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/ExtractResult'
+                    type: object
+          description: The answer
+        "202":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/Pending'
+                    type: object
+          description: The extraction is waiting for its read, and its answer comes to the webhook_url
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Read a file, or one at an https URL, and answer a prompt about it. Needs ocr write.
+  /v1/ocr/extractions:
+    get:
+      description: Each row says how the file came and the outcome. None holds the file, the prompt or the answer.
+      operationId: listExtractions
+      parameters:
+        - in: query
+          name: page
+          schema:
+            default: 1
+            minimum: 1
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        items:
+                          $ref: '#/components/schemas/Extraction'
+                        type: array
+                      result_info:
+                        $ref: '#/components/schemas/PageInfo'
+                    required:
+                      - result_info
+                    type: object
+          description: The extractions, a page of them
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: The project's extractions, newest first, and today's count. Needs ocr read.
+  /v1/ocr/webhook-secret:
+    get:
+      description: Never the secret itself, which shows only when it's made.
+      operationId: getWebhookSecret
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/WebhookSecretState'
+                    type: object
+          description: The secret's state
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Whether the project has its webhook secret, and when it was made. Needs ocr read or write.
+    post:
+      description: |
+        Deliveries are signed with it (Standard Webhooks). Replacing it signs every delivery from now on with the
+        new one, ones still being sent again included. We keep it sealed, and can't show it again.
+      operationId: makeWebhookSecret
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/WebhookSecret'
+                    type: object
+          description: The secret
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Make the project's webhook secret, or replace it, and show it this once. Needs ocr write.
+components:
+  responses:
+    Failure:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    nullable: true
+                type: object
+      description: A failure. `success` is false and `result` is null.
+  schemas:
+    Envelope:
+      properties:
+        errors:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+        messages:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+        success:
+          type: boolean
+      required:
+        - success
+        - errors
+        - messages
+        - result
+      type: object
+    ExtractForm:
+      properties:
+        file:
+          description: A PNG, JPEG, GIF, WebP or PDF, up to 20 MB. Exactly one of file and url.
+          format: binary
+          type: string
+        prompt:
+          maxLength: 4000
+          type: string
+        schema:
+          description: The JSON Schema as text.
+          type: string
+        url:
+          format: uri
+          type: string
+        webhook_url:
+          format: uri
+          maxLength: 2048
+          type: string
+      required:
+        - prompt
+      type: object
+    ExtractRequest:
+      properties:
+        prompt:
+          description: What to extract, in any language.
+          maxLength: 4000
+          type: string
+        schema:
+          additionalProperties: true
+          description: A JSON Schema for the answer, an object at the top, up to 16 KB. With it, the answer is `fields`.
+          type: object
+        url:
+          description: An https URL to the file, such as a bucket's presigned URL. Only public addresses, at most 3 redirects, 20 MB and 15 seconds.
+          format: uri
+          type: string
+        webhook_url:
+          description: An https URL the answer is delivered to, signed, instead of in this request, which answers 202.
+          format: uri
+          maxLength: 2048
+          type: string
+      required:
+        - url
+        - prompt
+      type: object
+    ExtractResult:
+      properties:
+        fields:
+          additionalProperties: true
+          description: The answer, held to the request's schema.
+          type: object
+        id:
+          description: The extraction's, as the list has it.
+          format: uuid
+          type: string
+        text:
+          description: The answer, without a schema.
+          type: string
+      required:
+        - id
+      type: object
+    Extraction:
+      properties:
+        bytes:
+          description: A file's size. None for a URL.
+          format: int64
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        key_id:
+          description: The API key's, or null for a member's, from the dashboard or an agent.
+          format: uuid
+          nullable: true
+          type: string
+        media_type:
+          description: A file's type, read from its bytes. None for a URL.
+          type: string
+        model:
+          description: The model that read it, by its internal name, such as Z1.
+          type: string
+        outcome:
+          description: '`rejected`: a 422 about the file, the URL or the schema. `failed`: no answer, such as a 503.'
+          enum:
+            - ok
+            - rejected
+            - failed
+          type: string
+        source:
+          enum:
+            - file
+            - url
+          type: string
+      required:
+        - id
+        - created_at
+        - key_id
+        - source
+        - outcome
+        - model
+      type: object
+    Message:
+      properties:
+        code:
+          minimum: 1000
+          type: integer
+        documentation_url:
+          format: uri
+          type: string
+        message:
+          type: string
+        source:
+          properties:
+            pointer:
+              description: A JSON Pointer to the field at fault.
+              type: string
+          type: object
+      required:
+        - code
+        - message
+      type: object
+    PageInfo:
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        today:
+          description: The project's extractions since midnight UTC, of its 200 a day.
+          type: integer
+        total_count:
+          type: integer
+        total_pages:
+          type: integer
+      required:
+        - page
+        - per_page
+        - count
+        - total_count
+        - total_pages
+        - today
+      type: object
+    Pending:
+      properties:
+        id:
+          description: The extraction's, which the delivery's webhook-id and data carry.
+          format: uuid
+          type: string
+        status:
+          enum:
+            - pending
+          type: string
+      required:
+        - id
+        - status
+      type: object
+    WebhookSecret:
+      properties:
+        secret:
+          description: The signing secret, `whsec_…`, shown this once.
+          type: string
+      required:
+        - secret
+      type: object
+    WebhookSecretState:
+      properties:
+        made_at:
+          description: When the current secret was made, or null before there is one.
+          format: date-time
+          nullable: true
+          type: string
+      required:
+        - made_at
+      type: object
+  securitySchemes:
+    apiKey:
+      description: A platform API key, `eds_ak_…`, listing the project, with ocr access. Test keys are refused.
+      scheme: bearer
+      type: http
