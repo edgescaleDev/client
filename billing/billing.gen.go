@@ -1278,7 +1278,7 @@ type QuoteSubscription struct {
 	// Seats Only on a plan with seats.
 	Seats *int `json:"seats,omitempty"`
 
-	// StartsAt Omit to start now.
+	// StartsAt Omit to start now. A day before today, in UTC, starts a new subscription back then, on a plan without a trial and continuing none: the periods since are billed at once, on the invoice in catch_up_invoice, and the rest of the current period as any start bills it. On the first day of one of its periods, it's refused from 23:00 UTC.
 	StartsAt *time.Time `json:"starts_at,omitempty"`
 }
 
@@ -1359,6 +1359,9 @@ type Subscription struct {
 	// Anniversary Periods run from starts_at instead of calendar periods.
 	Anniversary *bool `json:"anniversary,omitempty"`
 
+	// CatchUpInvoice Made with a starts_at before today: the invoice for the periods before today, issued as it was made. Absent on any other.
+	CatchUpInvoice *string `json:"catch_up_invoice,omitempty"`
+
 	// Change Required when an active subscription moves to another plan, and read at no other time. upgrade is made now: the new plan's prices for the rest of the period, less what the period paid for in advance, on one invoice. It keeps the interval and currency, keeps whatever was paid for in advance, and starts with the seats it has; fewer seats wait for the next period. downgrade is made at the period's end. Either is refused where billing can't make it that way: then end the subscription at its period_end and start a new one then, with continues.
 	Change *SubscriptionChange `json:"change,omitempty"`
 
@@ -1387,7 +1390,7 @@ type Subscription struct {
 	// Seats Only on a plan with seats.
 	Seats *int `json:"seats,omitempty"`
 
-	// StartsAt Omit to start now.
+	// StartsAt Omit to start now. A day before today, in UTC, starts a new subscription back then, on a plan without a trial and continuing none: the periods since are billed at once, on the invoice in catch_up_invoice, and the rest of the current period as any start bills it. On the first day of one of its periods, it's refused from 23:00 UTC.
 	StartsAt *time.Time         `json:"starts_at,omitempty"`
 	Status   SubscriptionStatus `json:"status"`
 }
@@ -1424,7 +1427,7 @@ type SubscriptionBody struct {
 	// Seats Only on a plan with seats.
 	Seats *int `json:"seats,omitempty"`
 
-	// StartsAt Omit to start now.
+	// StartsAt Omit to start now. A day before today, in UTC, starts a new subscription back then, on a plan without a trial and continuing none: the periods since are billed at once, on the invoice in catch_up_invoice, and the rest of the current period as any start bills it. On the first day of one of its periods, it's refused from 23:00 UTC.
 	StartsAt *time.Time `json:"starts_at,omitempty"`
 }
 

@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale Billing API
   version: 0.1.0
-  x-source: 63df427156e7a368d1b98eb9ef5d966146624ac5
+  x-source: 424b6c18cd0043b91ee452dcafa62988fd3f5605
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
@@ -2482,6 +2482,10 @@ components:
     Subscription:
       allOf:
         - properties:
+            catch_up_invoice:
+              description: 'Made with a starts_at before today: the invoice for the periods before today, issued as it was made. Absent on any other.'
+              readOnly: true
+              type: string
             id:
               type: string
             next_plan:
@@ -2545,7 +2549,7 @@ components:
           minimum: 0
           type: integer
         starts_at:
-          description: Omit to start now.
+          description: 'Omit to start now. A day before today, in UTC, starts a new subscription back then, on a plan without a trial and continuing none: the periods since are billed at once, on the invoice in catch_up_invoice, and the rest of the current period as any start bills it. On the first day of one of its periods, it''s refused from 23:00 UTC.'
           format: date-time
           type: string
       required:
