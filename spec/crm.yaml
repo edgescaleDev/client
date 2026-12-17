@@ -1,0 +1,830 @@
+openapi: 3.0.3
+info:
+  title: Edgescale CRM API
+  version: 0.1.0
+  x-source: 44ac44c2d02e7beb22a18e32d4a63fb46be0f474
+servers:
+  - url: https://{uid}.projects.apisdomain.dev
+    variables:
+      uid:
+        default: k3x9m2q7pa
+        description: The project's uid, in its Settings.
+security:
+  - apiKey: []
+paths:
+  /v1/crm/{object}:
+    get:
+      operationId: listRecords
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/per_page'
+        - $ref: '#/components/parameters/filter'
+      responses:
+        "200":
+          $ref: '#/components/responses/Records'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: The project's records of the object, newest first, by page. Needs crm read.
+    parameters:
+      - $ref: '#/components/parameters/object'
+    post:
+      operationId: createRecord
+      requestBody:
+        $ref: '#/components/requestBodies/Values'
+      responses:
+        "201":
+          $ref: '#/components/responses/Record'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Make a record of the object. Needs crm write.
+  /v1/crm/{object}/{id}:
+    delete:
+      operationId: deleteRecord
+      responses:
+        "200":
+          $ref: '#/components/responses/Id'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Delete a record. No route returns it again. Needs crm write.
+    get:
+      operationId: getRecord
+      responses:
+        "200":
+          $ref: '#/components/responses/Record'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: One record. Needs crm read.
+    parameters:
+      - $ref: '#/components/parameters/object'
+      - $ref: '#/components/parameters/id'
+    patch:
+      operationId: updateRecord
+      requestBody:
+        $ref: '#/components/requestBodies/Values'
+      responses:
+        "200":
+          $ref: '#/components/responses/Record'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Change the fields sent, as a JSON merge patch. null empties a field. Needs crm write.
+  /v1/crm/{object}/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/object'
+      - $ref: '#/components/parameters/id'
+    post:
+      description: |
+        The record comes back whole: its values, its own links (those to records still deleted stay hidden
+        until they're restored too), the links other records had to it unless they've changed them since, and
+        its unique values. A unique value another live record has taken since is `409`, and the record stays
+        deleted. A record that isn't deleted is `404`.
+      operationId: restoreRecord
+      responses:
+        "200":
+          $ref: '#/components/responses/Record'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Restore a deleted record. Needs crm write.
+  /v1/crm/{object}/{id}/timeline:
+    get:
+      description: |
+        Each create, update, delete and restore of the record, naming who made it. History starts with the
+        CRM release that added it: a record made before has no created event. A deleted record's timeline is
+        `404`, as the record is.
+      operationId: getTimeline
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/per_page'
+      responses:
+        "200":
+          $ref: '#/components/responses/Events'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: The record's history, newest first, by page. Needs crm read.
+    parameters:
+      - $ref: '#/components/parameters/object'
+      - $ref: '#/components/parameters/id'
+  /v1/crm/{object}/deleted:
+    get:
+      operationId: listDeletedRecords
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/per_page'
+      responses:
+        "200":
+          $ref: '#/components/responses/Records'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: The object's deleted records, most recently deleted first, by page, each with deleted_at. Needs crm read.
+    parameters:
+      - $ref: '#/components/parameters/object'
+  /v1/crm/{object}/fields:
+    parameters:
+      - $ref: '#/components/parameters/object'
+    post:
+      operationId: addField
+      requestBody:
+        $ref: '#/components/requestBodies/NewField'
+      responses:
+        "201":
+          $ref: '#/components/responses/Field'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Add a custom field to the object. Needs crm write.
+  /v1/crm/{object}/fields/{field}:
+    delete:
+      operationId: removeField
+      responses:
+        "200":
+          $ref: '#/components/responses/Name'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Remove a custom field. Records keep its values, which nothing answers, and its name is free again. A standard field is 409. Needs crm write.
+    parameters:
+      - $ref: '#/components/parameters/object'
+      - $ref: '#/components/parameters/field'
+  /v1/crm/objects:
+    get:
+      operationId: listObjects
+      responses:
+        "200":
+          $ref: '#/components/responses/Objects'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: The project's objects, each with its fields. Standard ones first, then custom ones in the order they were added. Needs crm read.
+  /v1/crm/webhooks:
+    get:
+      operationId: listWebhooks
+      responses:
+        "200":
+          $ref: '#/components/responses/Webhooks'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: The project's webhook endpoints, oldest first, never their secrets. Needs crm read.
+    post:
+      description: |
+        Every event goes to every endpoint: today, `task.reminder`. A URL that isn't `https`, or is over 2048
+        characters, is `422`. The answer has the endpoint's secret, this once: keep it to verify deliveries.
+      operationId: addWebhook
+      requestBody:
+        $ref: '#/components/requestBodies/NewWebhook'
+      responses:
+        "201":
+          $ref: '#/components/responses/WebhookCreated'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Add a webhook endpoint. Needs crm write.
+  /v1/crm/webhooks/{id}:
+    delete:
+      operationId: removeWebhook
+      responses:
+        "200":
+          $ref: '#/components/responses/Id'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Remove a webhook endpoint, which ends its pending deliveries. Needs crm write.
+    parameters:
+      - $ref: '#/components/parameters/id'
+components:
+  parameters:
+    field:
+      description: A field's name.
+      in: path
+      name: field
+      required: true
+      schema:
+        example: nick_name
+        type: string
+    filter:
+      description: |
+        Any other parameter filters by a field, exactly, once each: `?{field}=value`, such as
+        `contacts?emails=ali@example.com&city=baghdad`. Text and emails ignore case. On a list, any item
+        matches, so `emails` finds a contact by any of its emails. A relation filters by a record's ID:
+        `deals?company_id=…`, `notes?links=…`. Text, numbers, emails, phones, dates and selects filter;
+        another field, or one the object hasn't, is `400`. Encode a phone's `+` as `%2B`.
+      explode: true
+      in: query
+      name: filter
+      schema:
+        additionalProperties:
+          type: string
+        type: object
+      style: form
+    id:
+      in: path
+      name: id
+      required: true
+      schema:
+        format: uuid
+        type: string
+    object:
+      description: An object's name, such as one of the standard objects.
+      in: path
+      name: object
+      required: true
+      schema:
+        example: contacts
+        type: string
+    page:
+      in: query
+      name: page
+      schema:
+        default: 1
+        minimum: 1
+        type: integer
+    per_page:
+      in: query
+      name: per_page
+      schema:
+        default: 20
+        maximum: 100
+        minimum: 1
+        type: integer
+  requestBodies:
+    NewField:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NewField'
+      description: |
+        A custom field. Its name may not be another of the object's fields', nor `id`, `created_at`,
+        `updated_at` or `deleted_at`. A bad name, type or choices is `422`, pointing at it.
+      required: true
+    NewWebhook:
+      content:
+        application/json:
+          schema:
+            additionalProperties: false
+            properties:
+              url:
+                example: https://example.com/crm
+                format: uri
+                maxLength: 2048
+                type: string
+            required:
+              - url
+            type: object
+      required: true
+    Values:
+      content:
+        application/json:
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/Contact'
+              - $ref: '#/components/schemas/Company'
+              - $ref: '#/components/schemas/Deal'
+              - $ref: '#/components/schemas/Note'
+              - $ref: '#/components/schemas/Task'
+      description: |
+        A record's fields by name, its custom ones included. A field the object hasn't, a value its type
+        refuses, or a relation to a record it can't name, is `422`, pointing at it. A unique value another live
+        record has is `409`.
+      required: true
+  responses:
+    Events:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    items:
+                      $ref: '#/components/schemas/Event'
+                    type: array
+                  result_info:
+                    $ref: '#/components/schemas/PageInfo'
+                required:
+                  - result_info
+                type: object
+      description: A page of a record's events
+    Failure:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    nullable: true
+                type: object
+      description: A failure. `success` is false and `result` is null.
+    Field:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    $ref: '#/components/schemas/Field'
+                type: object
+      description: The field
+    Id:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    properties:
+                      id:
+                        format: uuid
+                        type: string
+                    required:
+                      - id
+                    type: object
+                type: object
+      description: Done. The ID of what it was done to.
+    Name:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    properties:
+                      name:
+                        type: string
+                    required:
+                      - name
+                    type: object
+                type: object
+      description: Done. The name of what it was done to.
+    Objects:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    items:
+                      $ref: '#/components/schemas/Object'
+                    type: array
+                type: object
+      description: The project's objects
+    Record:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    $ref: '#/components/schemas/Record'
+                type: object
+      description: The record
+    Records:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    items:
+                      $ref: '#/components/schemas/Record'
+                    type: array
+                  result_info:
+                    $ref: '#/components/schemas/PageInfo'
+                required:
+                  - result_info
+                type: object
+      description: A page of records
+    WebhookCreated:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    allOf:
+                      - $ref: '#/components/schemas/Webhook'
+                      - properties:
+                          secret:
+                            description: '`whsec_` and 32 bytes in base64, as Standard Webhooks libraries take it.'
+                            type: string
+                        required:
+                          - secret
+                        type: object
+                type: object
+      description: The endpoint, with its secret, this once
+    Webhooks:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    items:
+                      $ref: '#/components/schemas/Webhook'
+                    type: array
+                type: object
+      description: The project's webhook endpoints
+  schemas:
+    Company:
+      properties:
+        domain:
+          allOf:
+            - $ref: '#/components/schemas/Text'
+          description: Unique in the project, case ignored.
+        employees:
+          nullable: true
+          type: number
+        name:
+          $ref: '#/components/schemas/Text'
+      type: object
+    Contact:
+      properties:
+        city:
+          $ref: '#/components/schemas/Text'
+        company_id:
+          $ref: '#/components/schemas/One'
+        emails:
+          $ref: '#/components/schemas/Emails'
+        first_name:
+          $ref: '#/components/schemas/Text'
+        job_title:
+          $ref: '#/components/schemas/Text'
+        last_name:
+          $ref: '#/components/schemas/Text'
+        phones:
+          $ref: '#/components/schemas/Phones'
+      type: object
+    Currency:
+      additionalProperties: false
+      nullable: true
+      properties:
+        currency:
+          description: An ISO 4217 code.
+          example: IQD
+          pattern: ^[A-Z]{3}$
+          type: string
+        value:
+          description: A decimal, with at most 6 decimals.
+          example: "125000"
+          pattern: ^-?(0|[1-9][0-9]{0,17})(\.[0-9]{1,6})?$
+          type: string
+      required:
+        - currency
+        - value
+      type: object
+    Deal:
+      properties:
+        amount:
+          $ref: '#/components/schemas/Currency'
+        close_date:
+          format: date
+          nullable: true
+          type: string
+        company_id:
+          $ref: '#/components/schemas/One'
+        contact_id:
+          $ref: '#/components/schemas/One'
+        name:
+          $ref: '#/components/schemas/Text'
+        stage:
+          enum:
+            - new
+            - screening
+            - meeting
+            - proposal
+            - customer
+          nullable: true
+          type: string
+      type: object
+    Emails:
+      description: The first is the primary. A contact's primary is unique in the project, case ignored.
+      items:
+        format: email
+        type: string
+      maxItems: 20
+      nullable: true
+      type: array
+    Envelope:
+      properties:
+        errors:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+        messages:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+        success:
+          type: boolean
+      required:
+        - success
+        - errors
+        - messages
+        - result
+      type: object
+    Event:
+      properties:
+        actor:
+          description: |
+            Who made the change: `user:<id>` for a member in the dashboard, `agent:<id>` for an agent
+            acting for one, and `key:<id>` for a platform API key. A task's reminded event is `crm`'s.
+          example: user:019b2a00-0000-7000-8000-000000000001
+          type: string
+        changes:
+          additionalProperties:
+            properties:
+              after:
+                nullable: true
+              before:
+                nullable: true
+            required:
+              - before
+              - after
+            type: object
+          description: |
+            An updated event's, and only an updated event's: each field it changed, by name, with its value
+            before and after, as the record answers values. A field since removed is left out.
+          type: object
+        created_at:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        type:
+          enum:
+            - created
+            - updated
+            - deleted
+            - restored
+            - reminded
+          type: string
+      required:
+        - id
+        - type
+        - actor
+        - created_at
+      type: object
+    Field:
+      properties:
+        choices:
+          description: A select's.
+          items:
+            type: string
+          type: array
+        many:
+          description: Whether a relation names many records.
+          type: boolean
+        name:
+          type: string
+        standard:
+          description: Made with the project. It can't be removed.
+          type: boolean
+        to:
+          description: The objects a relation names records of.
+          items:
+            type: string
+          type: array
+        type:
+          $ref: '#/components/schemas/FieldType'
+        unique:
+          description: Unique among the project's live records.
+          type: boolean
+      required:
+        - name
+        - type
+        - standard
+        - unique
+      type: object
+    FieldType:
+      enum:
+        - text
+        - number
+        - emails
+        - phones
+        - currency
+        - date
+        - date_time
+        - select
+        - rich_text
+        - relation
+      type: string
+    Links:
+      additionalProperties: false
+      description: |
+        The contacts, companies and deals the record names, at most 100. A change replaces them all; null
+        names none. Answers have every list, empty or not.
+      nullable: true
+      properties:
+        companies:
+          items:
+            format: uuid
+            type: string
+          type: array
+        contacts:
+          items:
+            format: uuid
+            type: string
+          type: array
+        deals:
+          items:
+            format: uuid
+            type: string
+          type: array
+      type: object
+    Message:
+      properties:
+        code:
+          minimum: 1000
+          type: integer
+        message:
+          type: string
+        source:
+          properties:
+            pointer:
+              description: A JSON Pointer to the field at fault.
+              type: string
+          type: object
+      required:
+        - code
+        - message
+      type: object
+    NewField:
+      additionalProperties: false
+      properties:
+        choices:
+          description: A select's, and only a select's.
+          items:
+            maxLength: 64
+            minLength: 1
+            type: string
+          maxItems: 50
+          minItems: 1
+          type: array
+          uniqueItems: true
+        name:
+          example: nick_name
+          pattern: ^[a-z][a-z0-9_]{0,63}$
+          type: string
+        type:
+          enum:
+            - text
+            - number
+            - emails
+            - phones
+            - currency
+            - date
+            - date_time
+            - select
+            - rich_text
+          type: string
+      required:
+        - name
+        - type
+      type: object
+    Note:
+      properties:
+        body:
+          $ref: '#/components/schemas/RichText'
+        links:
+          $ref: '#/components/schemas/Links'
+        title:
+          $ref: '#/components/schemas/Text'
+      type: object
+    Object:
+      properties:
+        fields:
+          items:
+            $ref: '#/components/schemas/Field'
+          type: array
+        name:
+          description: What the records' routes call it.
+          example: contacts
+          type: string
+        singular:
+          example: contact
+          type: string
+        standard:
+          description: One of the five every project starts with.
+          type: boolean
+      required:
+        - name
+        - singular
+        - standard
+        - fields
+      type: object
+    One:
+      description: The ID of one live record of the project, of the object the field names. null names none.
+      format: uuid
+      nullable: true
+      type: string
+    PageInfo:
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total_count:
+          type: integer
+        total_pages:
+          type: integer
+      required:
+        - page
+        - per_page
+        - count
+        - total_count
+        - total_pages
+      type: object
+    Phones:
+      description: |
+        In E.164. Spaces, hyphens, dots and parentheses are dropped, so `+964 770 123 4567` is stored, and
+        answered, as `+9647701234567`. The first is the primary.
+      items:
+        example: "+9647701234567"
+        type: string
+      maxItems: 20
+      nullable: true
+      type: array
+    Record:
+      additionalProperties: true
+      description: |
+        A record's id and times, then every field of its object by name, its custom ones included, `null` when
+        it has none.
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        deleted_at:
+          description: On the deleted list only.
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - created_at
+        - updated_at
+      type: object
+    RichText:
+      description: Markdown.
+      maxLength: 100000
+      nullable: true
+      type: string
+    Task:
+      properties:
+        body:
+          $ref: '#/components/schemas/RichText'
+        due_at:
+          description: Answered in UTC.
+          format: date-time
+          nullable: true
+          type: string
+        links:
+          $ref: '#/components/schemas/Links'
+        remind_at:
+          description: When to post `task.reminder` to the project's webhook endpoints. Answered in UTC.
+          format: date-time
+          nullable: true
+          type: string
+        status:
+          enum:
+            - todo
+            - in_progress
+            - done
+          nullable: true
+          type: string
+        title:
+          $ref: '#/components/schemas/Text'
+      type: object
+    Text:
+      maxLength: 1000
+      nullable: true
+      type: string
+    Webhook:
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          type: string
+        url:
+          format: uri
+          type: string
+      required:
+        - id
+        - url
+        - created_at
+      type: object
+  securitySchemes:
+    apiKey:
+      description: A platform API key, `eds_ak_…`, with crm read or write. A test key is refused.
+      scheme: bearer
+      type: http

@@ -1,0 +1,14 @@
+# oapi-codegen's settings for CRM, which its flags can't give:
+#   - CRM's spec names a response, a request body and a schema alike (Field,
+#     Record, NewField), so the types are renamed apart.
+#   - overlay.yaml sends a record's values as a map: the generated union
+#     marshals as {} once it's a request body's type.
+package: crm
+output: crm/crm.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  resolve-type-name-collisions: true
+  overlay:
+    path: crm/overlay.yaml

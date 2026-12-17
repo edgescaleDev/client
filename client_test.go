@@ -13,6 +13,7 @@ import (
 	"github.com/edgescaleDev/client"
 	"github.com/edgescaleDev/client/auth"
 	"github.com/edgescaleDev/client/billing"
+	"github.com/edgescaleDev/client/crm"
 	"github.com/edgescaleDev/client/ocr"
 	"github.com/edgescaleDev/client/otp"
 	"github.com/edgescaleDev/client/scan"
@@ -62,7 +63,7 @@ func TestHeaders(t *testing.T) {
 	}
 	last := func(r *recorder) *http.Request { return r.reqs[len(r.reqs)-1] }
 
-	t.Run("a key, on billing, OTP, OCR and scan", func(t *testing.T) {
+	t.Run("a key, on billing, OTP, OCR, scan and CRM", func(t *testing.T) {
 		c, r := newClient(t, client.WithKey("eds_ak_one"))
 		if _, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil)); err != nil {
 			t.Fatal(err)
@@ -92,6 +93,21 @@ func TestHeaders(t *testing.T) {
 		if q.URL.String() != "https://k3x9m2q7pa.projects.apisdomain.dev/v1/scan/files" || q.Header.Get("Authorization") != "Bearer eds_ak_one" ||
 			q.Header.Get("Content-Type") != "application/pdf" {
 			t.Fatalf("scan got %s with %v", q.URL, q.Header)
+		}
+		filter := crm.Filter{"phones": "+9647701234567"}
+		if _, err := client.Decode[[]crm.Record](c.CRM.ListRecords(ctx, "contacts", &crm.ListRecordsParams{Filter: &filter})); err != nil {
+			t.Fatal(err)
+		}
+		q = last(r)
+		if q.URL.String() != "https://k3x9m2q7pa.projects.apisdomain.dev/v1/crm/contacts?phones=%2B9647701234567" || q.Header.Get("Authorization") != "Bearer eds_ak_one" {
+			t.Fatalf("crm got %s with %q", q.URL, q.Header.Get("Authorization"))
+		}
+		// A record's values are a map, custom fields included, and are sent.
+		if _, err := client.Decode[crm.Record](c.CRM.CreateRecord(ctx, "contacts", crm.CreateRecordJSONRequestBody{"first_name": "Ali", "tier": "gold"})); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := io.ReadAll(last(r).Body); string(b) != `{"first_name":"Ali","tier":"gold"}` {
+			t.Fatalf("crm's new record sent %s", b)
 		}
 	})
 

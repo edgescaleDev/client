@@ -1,0 +1,16 @@
+# A record's values, as they're sent to create or update it, are a map of its
+# fields by name, its custom ones included. The spec's anyOf of the standard
+# objects generates a union whose request body type has no MarshalJSON, so
+# CreateRecord and UpdateRecord would send {}. Strict, so this fails to
+# generate if the spec stops having that anyOf.
+overlay: 1.0.0
+info:
+  title: A record's values as a map
+  version: 1.0.0
+actions:
+  - target: $.components.requestBodies.Values.content['application/json'].schema.anyOf
+    remove: true
+  - target: $.components.requestBodies.Values.content['application/json'].schema
+    update:
+      type: object
+      additionalProperties: true
