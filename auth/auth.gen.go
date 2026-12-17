@@ -326,7 +326,9 @@ type UserChange struct {
 	Disabled *bool   `json:"disabled,omitempty"`
 
 	// Email Example: someone@example.com
-	Email         *string `json:"email,omitempty"`
+	Email *string `json:"email,omitempty"`
+
+	// EmailVerified true vouches for the email, the new one or the one they have. An email is unverified only by changing it: false on the one they have is a 422.
 	EmailVerified *bool   `json:"email_verified,omitempty"`
 	Password      *string `json:"password,omitempty"`
 
