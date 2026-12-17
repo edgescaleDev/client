@@ -378,6 +378,24 @@ func (e PaymentSettingsPendingCheckouts) Valid() bool {
 	}
 }
 
+// Defines values for PaymentSettingsUnpaidCatchUps.
+const (
+	PaymentSettingsUnpaidCatchUpsHold PaymentSettingsUnpaidCatchUps = "hold"
+	PaymentSettingsUnpaidCatchUpsLock PaymentSettingsUnpaidCatchUps = "lock"
+)
+
+// Valid indicates whether the value is a known member of the PaymentSettingsUnpaidCatchUps enum.
+func (e PaymentSettingsUnpaidCatchUps) Valid() bool {
+	switch e {
+	case PaymentSettingsUnpaidCatchUpsHold:
+		return true
+	case PaymentSettingsUnpaidCatchUpsLock:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PaymentSettingsUnpaidUpgrades.
 const (
 	PaymentSettingsUnpaidUpgradesLock   PaymentSettingsUnpaidUpgrades = "lock"
@@ -1112,12 +1130,18 @@ type PaymentSettings struct {
 	// PendingCheckouts reserve, the default: a pending checkout holds its amount, so a new one fits only in what's left due, and two checkouts never pay an invoice twice. allow: a pending checkout holds nothing, so two checkouts can each be paid in full, and you refund the extra yourself. Either way, a payment you report is recorded whatever is pending, since its money has already moved.
 	PendingCheckouts PaymentSettingsPendingCheckouts `json:"pending_checkouts"`
 
+	// UnpaidCatchUps What a subscription made with a starts_at before today, on a plan with pay_first, does while its catch_up_invoice is unpaid. hold, the default: it gives nothing until that invoice is paid, and then the others issued the day it was made. lock: it gives its plan at once, and the catch-up is like any other invoice: the lock decides. Omitted on a PUT, it stays as it is.
+	UnpaidCatchUps *PaymentSettingsUnpaidCatchUps `json:"unpaid_catch_ups,omitempty"`
+
 	// UnpaidUpgrades What an upgrade does once its invoice is past due, unpaid. revert, the default: billing takes it back, so the customer keeps the plan they paid for to the period's end, and renews on it. lock: the invoice is like any other, and the lock decides. Omitted on a PUT, it stays as it is.
 	UnpaidUpgrades *PaymentSettingsUnpaidUpgrades `json:"unpaid_upgrades,omitempty"`
 }
 
 // PaymentSettingsPendingCheckouts reserve, the default: a pending checkout holds its amount, so a new one fits only in what's left due, and two checkouts never pay an invoice twice. allow: a pending checkout holds nothing, so two checkouts can each be paid in full, and you refund the extra yourself. Either way, a payment you report is recorded whatever is pending, since its money has already moved.
 type PaymentSettingsPendingCheckouts string
+
+// PaymentSettingsUnpaidCatchUps What a subscription made with a starts_at before today, on a plan with pay_first, does while its catch_up_invoice is unpaid. hold, the default: it gives nothing until that invoice is paid, and then the others issued the day it was made. lock: it gives its plan at once, and the catch-up is like any other invoice: the lock decides. Omitted on a PUT, it stays as it is.
+type PaymentSettingsUnpaidCatchUps string
 
 // PaymentSettingsUnpaidUpgrades What an upgrade does once its invoice is past due, unpaid. revert, the default: billing takes it back, so the customer keeps the plan they paid for to the period's end, and renews on it. lock: the invoice is like any other, and the lock decides. Omitted on a PUT, it stays as it is.
 type PaymentSettingsUnpaidUpgrades string
@@ -1278,7 +1302,7 @@ type QuoteSubscription struct {
 	// Seats Only on a plan with seats.
 	Seats *int `json:"seats,omitempty"`
 
-	// StartsAt Omit to start now.
+	// StartsAt Omit to start now. A day before today, in UTC, starts a new subscription back then, on a plan without a trial and continuing none: the periods since are billed at once, on the invoice in catch_up_invoice, and the rest of the current period as any start bills it. On the first day of one of its periods, it's refused from 23:00 UTC.
 	StartsAt *time.Time `json:"starts_at,omitempty"`
 }
 
@@ -1359,6 +1383,9 @@ type Subscription struct {
 	// Anniversary Periods run from starts_at instead of calendar periods.
 	Anniversary *bool `json:"anniversary,omitempty"`
 
+	// CatchUpInvoice Made with a starts_at before today: the invoice for the periods before today, issued as it was made. Absent on any other.
+	CatchUpInvoice *string `json:"catch_up_invoice,omitempty"`
+
 	// Change Required when an active subscription moves to another plan, and read at no other time. upgrade is made now: the new plan's prices for the rest of the period, less what the period paid for in advance, on one invoice. It keeps the interval and currency, keeps whatever was paid for in advance, and starts with the seats it has; fewer seats wait for the next period. downgrade is made at the period's end. Either is refused where billing can't make it that way: then end the subscription at its period_end and start a new one then, with continues.
 	Change *SubscriptionChange `json:"change,omitempty"`
 
@@ -1387,7 +1414,7 @@ type Subscription struct {
 	// Seats Only on a plan with seats.
 	Seats *int `json:"seats,omitempty"`
 
-	// StartsAt Omit to start now.
+	// StartsAt Omit to start now. A day before today, in UTC, starts a new subscription back then, on a plan without a trial and continuing none: the periods since are billed at once, on the invoice in catch_up_invoice, and the rest of the current period as any start bills it. On the first day of one of its periods, it's refused from 23:00 UTC.
 	StartsAt *time.Time         `json:"starts_at,omitempty"`
 	Status   SubscriptionStatus `json:"status"`
 }
@@ -1424,7 +1451,7 @@ type SubscriptionBody struct {
 	// Seats Only on a plan with seats.
 	Seats *int `json:"seats,omitempty"`
 
-	// StartsAt Omit to start now.
+	// StartsAt Omit to start now. A day before today, in UTC, starts a new subscription back then, on a plan without a trial and continuing none: the periods since are billed at once, on the invoice in catch_up_invoice, and the rest of the current period as any start bills it. On the first day of one of its periods, it's refused from 23:00 UTC.
 	StartsAt *time.Time `json:"starts_at,omitempty"`
 }
 

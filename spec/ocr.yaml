@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale OCR API
   version: 0.1.0
-  x-source: 63df427156e7a368d1b98eb9ef5d966146624ac5
+  x-source: a54d03027edcc7622842a1f6e0d9eb03284147a0
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
