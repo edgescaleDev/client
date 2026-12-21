@@ -116,6 +116,16 @@ func TestHeaders(t *testing.T) {
 		if q := last(r); q.URL.String() != "https://k3x9m2q7pa.projects.apisdomain.dev/v1/crm/companies?match=external_id" {
 			t.Fatalf("crm's upsert went to %s", q.URL)
 		}
+		// By is a value, as it was when it was required, and empty is no by.
+		sum := "amount"
+		for by, want := range map[string]string{"stage": "by=stage&sum=amount", "": "by=&sum=amount"} {
+			if _, err := client.Decode[[]crm.Group](c.CRM.GroupRecords(ctx, "deals", &crm.GroupRecordsParams{By: by, Sum: &sum})); err != nil {
+				t.Fatal(err)
+			}
+			if q := last(r); q.URL.RawQuery != want {
+				t.Fatalf("crm's groups by %q asked %s, want %s", by, q.URL.RawQuery, want)
+			}
+		}
 	})
 
 	t.Run("a secret, on auth", func(t *testing.T) {
