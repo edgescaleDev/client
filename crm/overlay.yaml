@@ -82,3 +82,9 @@ actions:
   # in step with the spec.
   - target: "$.paths['/v1/crm/{object}'].post.parameters"
     remove: true
+  # GroupRecordsParams.By stays a value, as v0.3.6 had it when by was
+  # required, so By: "stage" keeps compiling. Left empty, it's sent as by=,
+  # which the CRM takes as no by: Sum then sums every record.
+  - target: $.components.parameters.by.schema
+    update:
+      x-go-type-skip-optional-pointer: true

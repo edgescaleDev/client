@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale CRM API
   version: 0.1.0
-  x-source: 292930bb0126c5b02f0ea89eb716dd1a5f88f527
+  x-source: 4466f15b99c0211ecddfbbc3f3179a79c04c9503
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
@@ -188,6 +188,34 @@ paths:
       summary: |
         Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
         default. What's left out stays. Needs crm write.
+  /v1/crm/{object}/funnel:
+    get:
+      description: |
+        For a deal's stages, how many went from each to the next, and how long a sale takes. A step's `count` is
+        the records that were ever at it, or at a later step: one that skipped a step counts in it, and one that
+        moved back, or on to a choice that isn't a step, still counts for where it had got to. `days` is the
+        average from when a record was made until it first reached the step, over those that did, and `null`
+        when none did.
+
+        It's read from the records' histories, so it doesn't know what an imported record was before its import:
+        leave those out with `where=created_at[gt]:…`.
+      operationId: funnelRecords
+      parameters:
+        - $ref: '#/components/parameters/funnel_by'
+        - $ref: '#/components/parameters/steps'
+        - $ref: '#/components/parameters/where'
+        - $ref: '#/components/parameters/q'
+        - $ref: '#/components/parameters/filter'
+      responses:
+        "200":
+          $ref: '#/components/responses/Funnel'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: |
+        How many of the records a list would give ever reached each step of a select, and in how many days.
+        Needs crm read.
+    parameters:
+      - $ref: '#/components/parameters/object'
   /v1/crm/{object}/groups:
     get:
       description: |
@@ -195,9 +223,15 @@ paths:
         groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
         a record once in each of its choices. A relation's are the records it names, at most 100, largest
         first. The records with no value come last, as `null`, for a relation only when there are some.
+
+        With `sum`, each group also has what its records' values of that field add up to, and `by` can be left
+        out: the answer is then one group, `null`, of every record that matches. A multi-select's groups each
+        add up all of a record's amount, so together they can be more than the total. An average is the sum
+        over the count, with `where={field}[is]:not_null`.
       operationId: groupRecords
       parameters:
         - $ref: '#/components/parameters/by'
+        - $ref: '#/components/parameters/sum'
         - $ref: '#/components/parameters/where'
         - $ref: '#/components/parameters/q'
         - $ref: '#/components/parameters/filter'
@@ -206,9 +240,58 @@ paths:
           $ref: '#/components/responses/Groups'
         default:
           $ref: '#/components/responses/Failure'
-      summary: How many of the records a list would give have each of a field's values. Needs crm read.
+      summary: |
+        How many of the records a list would give have each of a field's values, and what an amount adds up to.
+        Needs crm read.
     parameters:
       - $ref: '#/components/parameters/object'
+  /v1/crm/follow-ups:
+    get:
+      operationId: listFollowUps
+      responses:
+        "200":
+          $ref: '#/components/responses/FollowUps'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: The project's follow-ups, oldest first. Needs crm read.
+    post:
+      description: |
+        Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+        names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+      operationId: addFollowUp
+      requestBody:
+        $ref: '#/components/requestBodies/FollowUp'
+      responses:
+        "201":
+          $ref: '#/components/responses/FollowUpCreated'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Add a follow-up. Needs crm write.
+  /v1/crm/follow-ups/{id}:
+    delete:
+      operationId: removeFollowUp
+      responses:
+        "200":
+          $ref: '#/components/responses/Id'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Remove a follow-up, which stops every record in it. The tasks it made stay. Needs crm write.
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      description: |
+        For the records already in it, a step is known by its day. Those still to come take the new titles and
+        bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+        `time_zone` is for the records that start from then on.
+      operationId: replaceFollowUp
+      requestBody:
+        $ref: '#/components/requestBodies/FollowUp'
+      responses:
+        "200":
+          $ref: '#/components/responses/FollowUp'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Replace a follow-up's settings, but not its object. Needs crm write.
   /v1/crm/objects:
     get:
       operationId: listObjects
@@ -292,10 +375,9 @@ paths:
 components:
   parameters:
     by:
-      description: The field to group by.
+      description: The field to group by. Without it, send `sum`.
       in: query
       name: by
-      required: true
       schema:
         example: stage
         type: string
@@ -322,6 +404,14 @@ components:
           type: string
         type: object
       style: form
+    funnel_by:
+      description: The select whose choices the steps are.
+      in: query
+      name: by
+      required: true
+      schema:
+        example: stage
+        type: string
     id:
       in: path
       name: id
@@ -380,6 +470,21 @@ components:
       schema:
         example: -priority_score,due_at
         type: string
+    steps:
+      description: Two or more of the select's choices, in order, in brackets.
+      in: query
+      name: steps
+      required: true
+      schema:
+        example: '[new,proposal,customer]'
+        type: string
+    sum:
+      description: The field to add up in each group, a currency or a number.
+      in: query
+      name: sum
+      schema:
+        example: amount
+        type: string
     where:
       description: |
         Conditions, after Twenty's REST filters: `field[op]:value`, joined by `and(…)` and `or(…)`, which
@@ -432,6 +537,13 @@ components:
         don't change (`409`). Making a field unique while two live records share a value is `409`. Making it
         required gives its default to every live record without a value.
       required: true
+    FollowUp:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/FollowUpSettings'
+      description: A follow-up's settings. One it can't take is `422`, pointing at it.
+      required: true
     NewField:
       content:
         application/json:
@@ -439,8 +551,8 @@ components:
             $ref: '#/components/schemas/NewField'
       description: |
         A custom field. Its name may not be another of the object's fields', nor `id`, `created_at`,
-        `updated_at`, `deleted_at`, `where`, `sort`, `q` or `by`. A bad name, type, choices, objects or default
-        is `422`, pointing at it. An object has at most 100 custom fields: a 101st is `409`.
+        `updated_at`, `deleted_at`, `where`, `sort`, `q`, `by`, `sum` or `steps`. A bad name, type, choices,
+        objects or default is `422`, pointing at it. An object has at most 100 custom fields: a 101st is `409`.
       required: true
     NewObject:
       content:
@@ -537,6 +649,54 @@ components:
                     $ref: '#/components/schemas/Field'
                 type: object
       description: The field
+    FollowUp:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    $ref: '#/components/schemas/FollowUp'
+                type: object
+      description: The follow-up
+    FollowUpCreated:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    $ref: '#/components/schemas/FollowUp'
+                type: object
+      description: The follow-up added
+    FollowUps:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    items:
+                      $ref: '#/components/schemas/FollowUp'
+                    type: array
+                type: object
+      description: The project's follow-ups
+    Funnel:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    items:
+                      $ref: '#/components/schemas/Step'
+                    type: array
+                type: object
+      description: Each step, in the order sent
     Groups:
       content:
         application/json:
@@ -549,7 +709,7 @@ components:
                       $ref: '#/components/schemas/Group'
                     type: array
                 type: object
-      description: Each group's count
+      description: Each group's count, and its sum when asked for
     Id:
       content:
         application/json:
@@ -936,10 +1096,105 @@ components:
         - rich_text
         - relation
       type: string
+    FollowUp:
+      allOf:
+        - $ref: '#/components/schemas/FollowUpSettings'
+        - properties:
+            created_at:
+              format: date-time
+              type: string
+            id:
+              format: uuid
+              type: string
+            updated_at:
+              format: date-time
+              type: string
+          required:
+            - id
+            - object
+            - created_at
+            - updated_at
+          type: object
+      description: |
+        A setting that makes tasks for the records of `object` that match `while`. Each task has the step's
+        title and the record's name, the step's body, a link to the record, the status `todo`, `due_at` and
+        `remind_at` at the moment it's made, and each relation to one record that tasks and the record both
+        have under one name.
+    FollowUpSettings:
+      properties:
+        at:
+          description: |
+            The time of day each step's task is made, in `time_zone`. If it has passed on the day a record
+            starts, a step on day 0 is made at once.
+          example: "10:00"
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        name:
+          example: New customers
+          maxLength: 255
+          minLength: 1
+          type: string
+        object:
+          description: One that tasks link. Needed to add a follow-up, and never changed after.
+          enum:
+            - contacts
+            - companies
+            - deals
+          type: string
+        steps:
+          items:
+            $ref: '#/components/schemas/FollowUpStep'
+          maxItems: 20
+          minItems: 1
+          type: array
+        time_zone:
+          description: An IANA time zone.
+          example: Asia/Baghdad
+          type: string
+        while:
+          description: The records it's for, as a list's `where`.
+          example: stage[in]:[new,contacting]
+          maxLength: 4000
+          minLength: 1
+          type: string
+      required:
+        - name
+        - while
+        - at
+        - time_zone
+        - steps
+      type: object
+    FollowUpStep:
+      properties:
+        body:
+          description: The task's body.
+          maxLength: 100000
+          type: string
+        day:
+          description: Days after the record started, whose own day is 0. Each step's is after the one before.
+          maximum: 365
+          minimum: 0
+          type: integer
+        title:
+          description: 'The task''s title, before the record''s name: `F2` makes `F2: Example Clinic`.'
+          maxLength: 255
+          minLength: 1
+          type: string
+      required:
+        - day
+        - title
+      type: object
     Group:
       properties:
         count:
           type: integer
+        sum:
+          description: |
+            With `sum`, a number, 0 when no record has one; or a currency's list of amounts, one a currency,
+            each `{"currency", "value"}` as a record's is, empty when no record has one.
+          example:
+            - currency: IQD
+              value: "3840000.5"
         value:
           description: A choice, true or false, or a record's ID; null for no value.
           nullable: true
@@ -1131,6 +1386,23 @@ components:
       maxLength: 100000
       nullable: true
       type: string
+    Step:
+      properties:
+        count:
+          type: integer
+        days:
+          example: 6.5
+          nullable: true
+          type: number
+        value:
+          description: The choice.
+          example: proposal
+          type: string
+      required:
+        - value
+        - count
+        - days
+      type: object
     Task:
       properties:
         body:

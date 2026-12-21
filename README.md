@@ -129,6 +129,27 @@ company, err := client.Decode[crm.Record](c.CRM.CreateRecord(ctx, "companies", c
 }, crm.Match("external_id")))
 ```
 
+`GroupRecords` also sums each group's records, with `Sum`, a currency or number field, and without `By` it sums them all.
+Amounts are decimal strings, and currencies are never added together. `FunnelRecords` answers how many records ever
+reached each step of a select, and in how many days:
+
+```go
+sum := "amount"
+byStage, err := client.Decode[[]crm.Group](c.CRM.GroupRecords(ctx, "deals", &crm.GroupRecordsParams{By: "stage", Sum: &sum}))
+sales, err := client.Decode[[]crm.Step](c.CRM.FunnelRecords(ctx, "deals", &crm.FunnelRecordsParams{By: "stage", Steps: "[new,customer]"}))
+```
+
+A follow-up makes a task on each of its days, for every contact, company or deal that matches its `While`, until it no
+longer matches. `ListFollowUps`, `ReplaceFollowUp` and `RemoveFollowUp` manage them:
+
+```go
+deals := crm.FollowUpSettingsObjectDeals
+followUp, err := client.Decode[crm.FollowUp](c.CRM.AddFollowUp(ctx, crm.FollowUpSettings{
+	Name: "New leads", Object: &deals, While: `stage[eq]:"new"`, At: "10:00", TimeZone: "Asia/Baghdad",
+	Steps: []crm.FollowUpStep{{Day: 0, Title: "First call"}, {Day: 3, Title: "Second call"}},
+}))
+```
+
 `UpdateRecord` changes only the fields it's sent, and `nil` empties one. Deleting a record is soft:
 `ListDeletedRecords` and `RestoreRecord` bring it back, and `GetTimeline` answers its history.
 

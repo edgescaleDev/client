@@ -96,6 +96,48 @@ func (e FieldType) Valid() bool {
 	}
 }
 
+// Defines values for FollowUpObject.
+const (
+	FollowUpObjectCompanies FollowUpObject = "companies"
+	FollowUpObjectContacts  FollowUpObject = "contacts"
+	FollowUpObjectDeals     FollowUpObject = "deals"
+)
+
+// Valid indicates whether the value is a known member of the FollowUpObject enum.
+func (e FollowUpObject) Valid() bool {
+	switch e {
+	case FollowUpObjectCompanies:
+		return true
+	case FollowUpObjectContacts:
+		return true
+	case FollowUpObjectDeals:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FollowUpSettingsObject.
+const (
+	FollowUpSettingsObjectCompanies FollowUpSettingsObject = "companies"
+	FollowUpSettingsObjectContacts  FollowUpSettingsObject = "contacts"
+	FollowUpSettingsObjectDeals     FollowUpSettingsObject = "deals"
+)
+
+// Valid indicates whether the value is a known member of the FollowUpSettingsObject enum.
+func (e FollowUpSettingsObject) Valid() bool {
+	switch e {
+	case FollowUpSettingsObjectCompanies:
+		return true
+	case FollowUpSettingsObjectContacts:
+		return true
+	case FollowUpSettingsObjectDeals:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NewFieldType.
 const (
 	NewFieldTypeBoolean     NewFieldType = "boolean"
@@ -254,9 +296,94 @@ type FieldPatch struct {
 // `http` or `https` URLs, at most 20 of at most 2,048 characters each, the first the primary.
 type FieldType string
 
+// FollowUp A setting that makes tasks for the records of `object` that match `while`. Each task has the step's
+// title and the record's name, the step's body, a link to the record, the status `todo`, `due_at` and
+// `remind_at` at the moment it's made, and each relation to one record that tasks and the record both
+// have under one name.
+type FollowUp struct {
+	// At The time of day each step's task is made, in `time_zone`. If it has passed on the day a record
+	// starts, a step on day 0 is made at once.
+	//
+	//
+	// Example: 10:00
+	At        string             `json:"at"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Name Example: New customers
+	Name string `json:"name"`
+
+	// Object One that tasks link. Needed to add a follow-up, and never changed after.
+	Object FollowUpObject `json:"object"`
+	Steps  []FollowUpStep `json:"steps"`
+
+	// TimeZone An IANA time zone.
+	//
+	// Example: Asia/Baghdad
+	TimeZone  string    `json:"time_zone"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// While The records it's for, as a list's `where`.
+	//
+	// Example: stage[in]:[new,contacting]
+	While string `json:"while"`
+}
+
+// FollowUpObject One that tasks link. Needed to add a follow-up, and never changed after.
+type FollowUpObject string
+
+// FollowUpSettings defines model for FollowUpSettings.
+type FollowUpSettings struct {
+	// At The time of day each step's task is made, in `time_zone`. If it has passed on the day a record
+	// starts, a step on day 0 is made at once.
+	//
+	//
+	// Example: 10:00
+	At string `json:"at"`
+
+	// Name Example: New customers
+	Name string `json:"name"`
+
+	// Object One that tasks link. Needed to add a follow-up, and never changed after.
+	Object *FollowUpSettingsObject `json:"object,omitempty"`
+	Steps  []FollowUpStep          `json:"steps"`
+
+	// TimeZone An IANA time zone.
+	//
+	// Example: Asia/Baghdad
+	TimeZone string `json:"time_zone"`
+
+	// While The records it's for, as a list's `where`.
+	//
+	// Example: stage[in]:[new,contacting]
+	While string `json:"while"`
+}
+
+// FollowUpSettingsObject One that tasks link. Needed to add a follow-up, and never changed after.
+type FollowUpSettingsObject string
+
+// FollowUpStep defines model for FollowUpStep.
+type FollowUpStep struct {
+	// Body The task's body.
+	Body *string `json:"body,omitempty"`
+
+	// Day Days after the record started, whose own day is 0. Each step's is after the one before.
+	Day int `json:"day"`
+
+	// Title The task's title, before the record's name: `F2` makes `F2: Example Clinic`.
+	Title string `json:"title"`
+}
+
 // Group defines model for Group.
 type Group struct {
 	Count int `json:"count"`
+
+	// Sum With `sum`, a number, 0 when no record has one; or a currency's list of amounts, one a currency,
+	// each `{"currency", "value"}` as a record's is, empty when no record has one.
+	//
+	//
+	// Example: [{"currency":"IQD","value":"3840000.5"}]
+	Sum interface{} `json:"sum,omitempty"`
 
 	// Value A choice, true or false, or a record's ID; null for no value.
 	Value interface{} `json:"value"`
@@ -344,6 +471,19 @@ type Result struct {
 	Index int                 `json:"index"`
 }
 
+// Step defines model for Step.
+type Step struct {
+	Count int `json:"count"`
+
+	// Days Example: 6.5
+	Days *float32 `json:"days"`
+
+	// Value The choice.
+	//
+	// Example: proposal
+	Value string `json:"value"`
+}
+
 // Webhook defines model for Webhook.
 type Webhook struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -359,6 +499,9 @@ type FieldParameter = string
 
 // Filter defines model for filter.
 type Filter map[string]string
+
+// FunnelBy Example: stage
+type FunnelBy = string
 
 // IdParameter defines model for id.
 type IdParameter = openapi_types.UUID
@@ -377,6 +520,12 @@ type Q = string
 
 // Sort Example: -priority_score,due_at
 type Sort = string
+
+// Steps Example: [new,proposal,customer]
+type Steps = string
+
+// Sum Example: amount
+type Sum = string
 
 // Where Example: and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)
 type Where = string
@@ -403,6 +552,48 @@ type FieldResponse struct {
 	Errors   []Message `json:"errors"`
 	Messages []Message `json:"messages"`
 	Result   Field     `json:"result"`
+	Success  bool      `json:"success"`
+}
+
+// FollowUpResponse defines model for FollowUp.
+type FollowUpResponse struct {
+	Errors   []Message `json:"errors"`
+	Messages []Message `json:"messages"`
+
+	// Result A setting that makes tasks for the records of `object` that match `while`. Each task has the step's
+	// title and the record's name, the step's body, a link to the record, the status `todo`, `due_at` and
+	// `remind_at` at the moment it's made, and each relation to one record that tasks and the record both
+	// have under one name.
+	Result  FollowUp `json:"result"`
+	Success bool     `json:"success"`
+}
+
+// FollowUpCreated defines model for FollowUpCreated.
+type FollowUpCreated struct {
+	Errors   []Message `json:"errors"`
+	Messages []Message `json:"messages"`
+
+	// Result A setting that makes tasks for the records of `object` that match `while`. Each task has the step's
+	// title and the record's name, the step's body, a link to the record, the status `todo`, `due_at` and
+	// `remind_at` at the moment it's made, and each relation to one record that tasks and the record both
+	// have under one name.
+	Result  FollowUp `json:"result"`
+	Success bool     `json:"success"`
+}
+
+// FollowUps defines model for FollowUps.
+type FollowUps struct {
+	Errors   []Message  `json:"errors"`
+	Messages []Message  `json:"messages"`
+	Result   []FollowUp `json:"result"`
+	Success  bool       `json:"success"`
+}
+
+// Funnel defines model for Funnel.
+type Funnel struct {
+	Errors   []Message `json:"errors"`
+	Messages []Message `json:"messages"`
+	Result   []Step    `json:"result"`
 	Success  bool      `json:"success"`
 }
 
@@ -513,6 +704,9 @@ type Batch struct {
 // FieldPatchRequestBody defines model for FieldPatch.
 type FieldPatchRequestBody = FieldPatch
 
+// FollowUpRequestBody defines model for FollowUp.
+type FollowUpRequestBody = FollowUpSettings
+
 // NewFieldRequestBody defines model for NewField.
 type NewFieldRequestBody = NewField
 
@@ -608,10 +802,46 @@ type ListDeletedRecordsParams struct {
 	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
+// FunnelRecordsParams defines parameters for FunnelRecords.
+type FunnelRecordsParams struct {
+	// By The select whose choices the steps are.
+	By FunnelBy `form:"by" json:"by"`
+
+	// Steps Two or more of the select's choices, in order, in brackets.
+	Steps Steps `form:"steps" json:"steps"`
+
+	// Where Conditions, after Twenty's REST filters: `field[op]:value`, joined by `and(…)` and `or(…)`, which
+	// nest 3 deep, and a comma at the top is `and`. A value is bare (letters, digits, `.`, `-`, `+`, `:`, `@`
+	// and `_`) or a JSON string in double quotes; `in` takes a list in brackets, of at most 100. `eq`,
+	// `neq` and `in` work on text, numbers, emails, phones, dates, selects, multi-selects, yes/no, links
+	// and relations (by a record's ID); `gt`, `gte`, `lt` and `lte` on numbers, dates, dates and times,
+	// `created_at` and `updated_at`; `is` takes `null` or `not_null` on every field. On a list, `eq` and
+	// `in` match any item, and `neq` matches a record with no item equal. `neq` matches a record with no
+	// value. Text and emails ignore case. At most 20 conditions. A bad expression, an operator a field's
+	// type doesn't take, or a value its type refuses, is `400` naming it. Encode a `+` as `%2B`.
+	Where *Where `form:"where,omitempty" json:"where,omitempty"`
+
+	// Q A search of the record's text, emails, phones and links fields: each word somewhere in one of their
+	// values, ignoring case. A `q` that's all digits once spaces, `-`, `(`, `)` and a leading `+` are
+	// dropped is one phone number, matched without its leading zeros: `0770 123 4567` finds
+	// `+9647701234567`. At most 20 words.
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// Filter Any other parameter filters by a field, exactly, once each: `?{field}=value`, such as
+	// `contacts?emails=ali@example.com&city=baghdad`. Text and emails ignore case. On a list, any item
+	// matches, so `emails` finds a contact by any of its emails. A relation filters by a record's ID:
+	// `deals?company_id=…`, `notes?links=…`. Text, numbers, emails, phones, dates and selects filter;
+	// another field, or one the object hasn't, is `400`. Encode a phone's `+` as `%2B`.
+	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
+}
+
 // GroupRecordsParams defines parameters for GroupRecords.
 type GroupRecordsParams struct {
-	// By The field to group by.
-	By By `form:"by" json:"by"`
+	// By The field to group by. Without it, send `sum`.
+	By By `form:"by,omitempty" json:"by,omitempty"`
+
+	// Sum The field to add up in each group, a currency or a number.
+	Sum *Sum `form:"sum,omitempty" json:"sum,omitempty"`
 
 	// Where Conditions, after Twenty's REST filters: `field[op]:value`, joined by `and(…)` and `or(…)`, which
 	// nest 3 deep, and a comma at the top is `and`. A value is bare (letters, digits, `.`, `-`, `+`, `:`, `@`
@@ -646,6 +876,12 @@ type GetTimelineParams struct {
 	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
 	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
+
+// AddFollowUpJSONRequestBody defines body for AddFollowUp for application/json ContentType.
+type AddFollowUpJSONRequestBody = FollowUpSettings
+
+// ReplaceFollowUpJSONRequestBody defines body for ReplaceFollowUp for application/json ContentType.
+type ReplaceFollowUpJSONRequestBody = FollowUpSettings
 
 // AddObjectJSONRequestBody defines body for AddObject for application/json ContentType.
 type AddObjectJSONRequestBody AddObjectJSONBody
@@ -914,6 +1150,58 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// ListFollowUps The project's follow-ups, oldest first. Needs crm read.
+	//
+	// Corresponds with GET /v1/crm/follow-ups (the `ListFollowUps` operationId).
+	ListFollowUps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddFollowUpWithBody Add a follow-up. Needs crm write.
+	//
+	// Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+	// names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/crm/follow-ups (the `AddFollowUp` operationId).
+	AddFollowUpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddFollowUp Add a follow-up. Needs crm write.
+	//
+	// Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+	// names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/crm/follow-ups (the `AddFollowUp` operationId).
+	AddFollowUp(ctx context.Context, body AddFollowUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveFollowUp Remove a follow-up, which stops every record in it. The tasks it made stay. Needs crm write.
+	//
+	// Corresponds with DELETE /v1/crm/follow-ups/{id} (the `RemoveFollowUp` operationId).
+	RemoveFollowUp(ctx context.Context, id IdParameter, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceFollowUpWithBody Replace a follow-up's settings, but not its object. Needs crm write.
+	//
+	// For the records already in it, a step is known by its day. Those still to come take the new titles and
+	// bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+	// `time_zone` is for the records that start from then on.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/crm/follow-ups/{id} (the `ReplaceFollowUp` operationId).
+	ReplaceFollowUpWithBody(ctx context.Context, id IdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceFollowUp Replace a follow-up's settings, but not its object. Needs crm write.
+	//
+	// For the records already in it, a step is known by its day. Those still to come take the new titles and
+	// bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+	// `time_zone` is for the records that start from then on.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/crm/follow-ups/{id} (the `ReplaceFollowUp` operationId).
+	ReplaceFollowUp(ctx context.Context, id IdParameter, body ReplaceFollowUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListObjects The project's objects, each with its fields. Standard ones first, then custom ones in the order they were added. Needs crm read.
 	//
 	// Corresponds with GET /v1/crm/objects (the `ListObjects` operationId).
@@ -1085,12 +1373,33 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
 	UpdateField(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GroupRecords How many of the records a list would give have each of a field's values. Needs crm read.
+	// FunnelRecords How many of the records a list would give ever reached each step of a select, and in how many days.
+	// Needs crm read.
+	//
+	// For a deal's stages, how many went from each to the next, and how long a sale takes. A step's `count` is
+	// the records that were ever at it, or at a later step: one that skipped a step counts in it, and one that
+	// moved back, or on to a choice that isn't a step, still counts for where it had got to. `days` is the
+	// average from when a record was made until it first reached the step, over those that did, and `null`
+	// when none did.
+	//
+	// It's read from the records' histories, so it doesn't know what an imported record was before its import:
+	// leave those out with `where=created_at[gt]:…`.
+	//
+	// Corresponds with GET /v1/crm/{object}/funnel (the `FunnelRecords` operationId).
+	FunnelRecords(ctx context.Context, object ObjectParameter, params *FunnelRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GroupRecords How many of the records a list would give have each of a field's values, and what an amount adds up to.
+	// Needs crm read.
 	//
 	// `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
 	// groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
 	// a record once in each of its choices. A relation's are the records it names, at most 100, largest
 	// first. The records with no value come last, as `null`, for a relation only when there are some.
+	//
+	// With `sum`, each group also has what its records' values of that field add up to, and `by` can be left
+	// out: the answer is then one group, `null`, of every record that matches. A multi-select's groups each
+	// add up all of a record's amount, so together they can be more than the total. An average is the sum
+	// over the count, with `where={field}[is]:not_null`.
 	//
 	// Corresponds with GET /v1/crm/{object}/groups (the `GroupRecords` operationId).
 	GroupRecords(ctx context.Context, object ObjectParameter, params *GroupRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1137,6 +1446,118 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/crm/{object}/{id}/timeline (the `GetTimeline` operationId).
 	GetTimeline(ctx context.Context, object ObjectParameter, id IdParameter, params *GetTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ListFollowUps The project's follow-ups, oldest first. Needs crm read.
+//
+// Corresponds with GET /v1/crm/follow-ups (the `ListFollowUps` operationId).
+func (c *Client) ListFollowUps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFollowUpsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddFollowUpWithBody Add a follow-up. Needs crm write.
+//
+// Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+// names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/crm/follow-ups (the `AddFollowUp` operationId).
+func (c *Client) AddFollowUpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddFollowUpRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddFollowUp Add a follow-up. Needs crm write.
+//
+// Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+// names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/crm/follow-ups (the `AddFollowUp` operationId).
+func (c *Client) AddFollowUp(ctx context.Context, body AddFollowUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddFollowUpRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveFollowUp Remove a follow-up, which stops every record in it. The tasks it made stay. Needs crm write.
+//
+// Corresponds with DELETE /v1/crm/follow-ups/{id} (the `RemoveFollowUp` operationId).
+func (c *Client) RemoveFollowUp(ctx context.Context, id IdParameter, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveFollowUpRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceFollowUpWithBody Replace a follow-up's settings, but not its object. Needs crm write.
+//
+// For the records already in it, a step is known by its day. Those still to come take the new titles and
+// bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+// `time_zone` is for the records that start from then on.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/crm/follow-ups/{id} (the `ReplaceFollowUp` operationId).
+func (c *Client) ReplaceFollowUpWithBody(ctx context.Context, id IdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceFollowUpRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceFollowUp Replace a follow-up's settings, but not its object. Needs crm write.
+//
+// For the records already in it, a step is known by its day. Those still to come take the new titles and
+// bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+// `time_zone` is for the records that start from then on.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/crm/follow-ups/{id} (the `ReplaceFollowUp` operationId).
+func (c *Client) ReplaceFollowUp(ctx context.Context, id IdParameter, body ReplaceFollowUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceFollowUpRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListObjects The project's objects, each with its fields. Standard ones first, then custom ones in the order they were added. Needs crm read.
@@ -1520,12 +1941,43 @@ func (c *Client) UpdateField(ctx context.Context, object ObjectParameter, field 
 	return c.Client.Do(req)
 }
 
-// GroupRecords How many of the records a list would give have each of a field's values. Needs crm read.
+// FunnelRecords How many of the records a list would give ever reached each step of a select, and in how many days.
+// Needs crm read.
+//
+// For a deal's stages, how many went from each to the next, and how long a sale takes. A step's `count` is
+// the records that were ever at it, or at a later step: one that skipped a step counts in it, and one that
+// moved back, or on to a choice that isn't a step, still counts for where it had got to. `days` is the
+// average from when a record was made until it first reached the step, over those that did, and `null`
+// when none did.
+//
+// It's read from the records' histories, so it doesn't know what an imported record was before its import:
+// leave those out with `where=created_at[gt]:…`.
+//
+// Corresponds with GET /v1/crm/{object}/funnel (the `FunnelRecords` operationId).
+func (c *Client) FunnelRecords(ctx context.Context, object ObjectParameter, params *FunnelRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFunnelRecordsRequest(c.Server, object, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GroupRecords How many of the records a list would give have each of a field's values, and what an amount adds up to.
+// Needs crm read.
 //
 // `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
 // groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
 // a record once in each of its choices. A relation's are the records it names, at most 100, largest
 // first. The records with no value come last, as `null`, for a relation only when there are some.
+//
+// With `sum`, each group also has what its records' values of that field add up to, and `by` can be left
+// out: the answer is then one group, `null`, of every record that matches. A multi-select's groups each
+// add up all of a record's amount, so together they can be more than the total. An average is the sum
+// over the count, with `where={field}[is]:not_null`.
 //
 // Corresponds with GET /v1/crm/{object}/groups (the `GroupRecords` operationId).
 func (c *Client) GroupRecords(ctx context.Context, object ObjectParameter, params *GroupRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1641,6 +2093,154 @@ func (c *Client) GetTimeline(ctx context.Context, object ObjectParameter, id IdP
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewListFollowUpsRequest constructs an http.Request for the ListFollowUps method
+func NewListFollowUpsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/follow-ups")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddFollowUpRequest calls the generic AddFollowUp builder with application/json body
+func NewAddFollowUpRequest(server string, body AddFollowUpJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddFollowUpRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddFollowUpRequestWithBody constructs an http.Request for the AddFollowUp method, with any body, and a specified content type
+func NewAddFollowUpRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/follow-ups")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveFollowUpRequest constructs an http.Request for the RemoveFollowUp method
+func NewRemoveFollowUpRequest(server string, id IdParameter) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/follow-ups/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplaceFollowUpRequest calls the generic ReplaceFollowUp builder with application/json body
+func NewReplaceFollowUpRequest(server string, id IdParameter, body ReplaceFollowUpJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceFollowUpRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewReplaceFollowUpRequestWithBody constructs an http.Request for the ReplaceFollowUp method, with any body, and a specified content type
+func NewReplaceFollowUpRequestWithBody(server string, id IdParameter, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/follow-ups/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewListObjectsRequest constructs an http.Request for the ListObjects method
@@ -2322,6 +2922,107 @@ func NewUpdateFieldRequestWithBody(server string, object ObjectParameter, field 
 	return req, nil
 }
 
+// NewFunnelRecordsRequest constructs an http.Request for the FunnelRecords method
+func NewFunnelRecordsRequest(server string, object ObjectParameter, params *FunnelRecordsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "object", object, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/%s/funnel", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "by", params.By, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "steps", params.Steps, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Where != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "where", *params.Where, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "object", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGroupRecordsRequest constructs an http.Request for the GroupRecords method
 func NewGroupRecordsRequest(server string, object ObjectParameter, params *GroupRecordsParams) (*http.Request, error) {
 	var err error
@@ -2363,6 +3064,18 @@ func NewGroupRecordsRequest(server string, object ObjectParameter, params *Group
 			for _, qp := range strings.Split(queryFrag, "&") {
 				rawQueryFragments = append(rawQueryFragments, qp)
 			}
+		}
+
+		if params.Sum != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sum", *params.Sum, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
 		}
 
 		if params.Where != nil {
@@ -2716,6 +3429,62 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ListFollowUpsWithResponse The project's follow-ups, oldest first. Needs crm read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/crm/follow-ups (the `ListFollowUps` operationId).
+	ListFollowUpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFollowUpsResponse, error)
+
+	// AddFollowUpWithBodyWithResponse Add a follow-up. Needs crm write.
+	//
+	// Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+	// names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/crm/follow-ups (the `AddFollowUp` operationId).
+	AddFollowUpWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddFollowUpResponse, error)
+
+	// AddFollowUpWithResponse Add a follow-up. Needs crm write.
+	//
+	// Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+	// names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/crm/follow-ups (the `AddFollowUp` operationId).
+	AddFollowUpWithResponse(ctx context.Context, body AddFollowUpJSONRequestBody, reqEditors ...RequestEditorFn) (*AddFollowUpResponse, error)
+
+	// RemoveFollowUpWithResponse Remove a follow-up, which stops every record in it. The tasks it made stay. Needs crm write.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/crm/follow-ups/{id} (the `RemoveFollowUp` operationId).
+	RemoveFollowUpWithResponse(ctx context.Context, id IdParameter, reqEditors ...RequestEditorFn) (*RemoveFollowUpResponse, error)
+
+	// ReplaceFollowUpWithBodyWithResponse Replace a follow-up's settings, but not its object. Needs crm write.
+	//
+	// For the records already in it, a step is known by its day. Those still to come take the new titles and
+	// bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+	// `time_zone` is for the records that start from then on.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/crm/follow-ups/{id} (the `ReplaceFollowUp` operationId).
+	ReplaceFollowUpWithBodyWithResponse(ctx context.Context, id IdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceFollowUpResponse, error)
+
+	// ReplaceFollowUpWithResponse Replace a follow-up's settings, but not its object. Needs crm write.
+	//
+	// For the records already in it, a step is known by its day. Those still to come take the new titles and
+	// bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+	// `time_zone` is for the records that start from then on.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/crm/follow-ups/{id} (the `ReplaceFollowUp` operationId).
+	ReplaceFollowUpWithResponse(ctx context.Context, id IdParameter, body ReplaceFollowUpJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceFollowUpResponse, error)
+
 	// ListObjectsWithResponse The project's objects, each with its fields. Standard ones first, then custom ones in the order they were added. Needs crm read.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -2901,12 +3670,35 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
 	UpdateFieldWithResponse(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFieldResponse, error)
 
-	// GroupRecordsWithResponse How many of the records a list would give have each of a field's values. Needs crm read.
+	// FunnelRecordsWithResponse How many of the records a list would give ever reached each step of a select, and in how many days.
+	// Needs crm read.
+	//
+	// For a deal's stages, how many went from each to the next, and how long a sale takes. A step's `count` is
+	// the records that were ever at it, or at a later step: one that skipped a step counts in it, and one that
+	// moved back, or on to a choice that isn't a step, still counts for where it had got to. `days` is the
+	// average from when a record was made until it first reached the step, over those that did, and `null`
+	// when none did.
+	//
+	// It's read from the records' histories, so it doesn't know what an imported record was before its import:
+	// leave those out with `where=created_at[gt]:…`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/crm/{object}/funnel (the `FunnelRecords` operationId).
+	FunnelRecordsWithResponse(ctx context.Context, object ObjectParameter, params *FunnelRecordsParams, reqEditors ...RequestEditorFn) (*FunnelRecordsResponse, error)
+
+	// GroupRecordsWithResponse How many of the records a list would give have each of a field's values, and what an amount adds up to.
+	// Needs crm read.
 	//
 	// `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
 	// groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
 	// a record once in each of its choices. A relation's are the records it names, at most 100, largest
 	// first. The records with no value come last, as `null`, for a relation only when there are some.
+	//
+	// With `sum`, each group also has what its records' values of that field add up to, and `by` can be left
+	// out: the answer is then one group, `null`, of every record that matches. A multi-select's groups each
+	// add up all of a record's amount, so together they can be more than the total. An average is the sum
+	// over the count, with `where={field}[is]:not_null`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -2963,6 +3755,198 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/crm/{object}/{id}/timeline (the `GetTimeline` operationId).
 	GetTimelineWithResponse(ctx context.Context, object ObjectParameter, id IdParameter, params *GetTimelineParams, reqEditors ...RequestEditorFn) (*GetTimelineResponse, error)
+}
+
+type ListFollowUpsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FollowUps
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFollowUpsResponse) GetJSON200() *FollowUps {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListFollowUpsResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFollowUpsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFollowUpsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFollowUpsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFollowUpsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddFollowUpResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *FollowUpCreated
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddFollowUpResponse) GetJSON201() *FollowUpCreated {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddFollowUpResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddFollowUpResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddFollowUpResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddFollowUpResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddFollowUpResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveFollowUpResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdResponse
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveFollowUpResponse) GetJSON200() *IdResponse {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveFollowUpResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveFollowUpResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveFollowUpResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveFollowUpResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveFollowUpResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceFollowUpResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FollowUpResponse
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceFollowUpResponse) GetJSON200() *FollowUpResponse {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReplaceFollowUpResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceFollowUpResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceFollowUpResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceFollowUpResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceFollowUpResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type ListObjectsResponse struct {
@@ -3644,6 +4628,54 @@ func (r UpdateFieldResponse) ContentType() string {
 	return ""
 }
 
+type FunnelRecordsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Funnel
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FunnelRecordsResponse) GetJSON200() *Funnel {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FunnelRecordsResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FunnelRecordsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FunnelRecordsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FunnelRecordsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FunnelRecordsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GroupRecordsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3930,6 +4962,98 @@ func (r GetTimelineResponse) ContentType() string {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
+}
+
+// ListFollowUpsWithResponse The project's follow-ups, oldest first. Needs crm read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/crm/follow-ups (the `ListFollowUps` operationId).
+func (c *ClientWithResponses) ListFollowUpsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListFollowUpsResponse, error) {
+	rsp, err := c.ListFollowUps(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFollowUpsResponse(rsp)
+}
+
+// AddFollowUpWithBodyWithResponse Add a follow-up. Needs crm write.
+//
+// Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+// names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/crm/follow-ups (the `AddFollowUp` operationId).
+func (c *ClientWithResponses) AddFollowUpWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddFollowUpResponse, error) {
+	rsp, err := c.AddFollowUpWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddFollowUpResponse(rsp)
+}
+
+// AddFollowUpWithResponse Add a follow-up. Needs crm write.
+//
+// Adding one starts nothing: a record starts at its next write that matches. While a follow-up's `while`
+// names a field or a choice, renaming or removing it is `409`. A 21st follow-up is `409`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/crm/follow-ups (the `AddFollowUp` operationId).
+func (c *ClientWithResponses) AddFollowUpWithResponse(ctx context.Context, body AddFollowUpJSONRequestBody, reqEditors ...RequestEditorFn) (*AddFollowUpResponse, error) {
+	rsp, err := c.AddFollowUp(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddFollowUpResponse(rsp)
+}
+
+// RemoveFollowUpWithResponse Remove a follow-up, which stops every record in it. The tasks it made stay. Needs crm write.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/crm/follow-ups/{id} (the `RemoveFollowUp` operationId).
+func (c *ClientWithResponses) RemoveFollowUpWithResponse(ctx context.Context, id IdParameter, reqEditors ...RequestEditorFn) (*RemoveFollowUpResponse, error) {
+	rsp, err := c.RemoveFollowUp(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveFollowUpResponse(rsp)
+}
+
+// ReplaceFollowUpWithBodyWithResponse Replace a follow-up's settings, but not its object. Needs crm write.
+//
+// For the records already in it, a step is known by its day. Those still to come take the new titles and
+// bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+// `time_zone` is for the records that start from then on.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/crm/follow-ups/{id} (the `ReplaceFollowUp` operationId).
+func (c *ClientWithResponses) ReplaceFollowUpWithBodyWithResponse(ctx context.Context, id IdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceFollowUpResponse, error) {
+	rsp, err := c.ReplaceFollowUpWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceFollowUpResponse(rsp)
+}
+
+// ReplaceFollowUpWithResponse Replace a follow-up's settings, but not its object. Needs crm write.
+//
+// For the records already in it, a step is known by its day. Those still to come take the new titles and
+// bodies, on the days they were set for, and a day that's gone makes no task. A new day, `at` or
+// `time_zone` is for the records that start from then on.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/crm/follow-ups/{id} (the `ReplaceFollowUp` operationId).
+func (c *ClientWithResponses) ReplaceFollowUpWithResponse(ctx context.Context, id IdParameter, body ReplaceFollowUpJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceFollowUpResponse, error) {
+	rsp, err := c.ReplaceFollowUp(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceFollowUpResponse(rsp)
 }
 
 // ListObjectsWithResponse The project's objects, each with its fields. Standard ones first, then custom ones in the order they were added. Needs crm read.
@@ -4243,12 +5367,41 @@ func (c *ClientWithResponses) UpdateFieldWithResponse(ctx context.Context, objec
 	return ParseUpdateFieldResponse(rsp)
 }
 
-// GroupRecordsWithResponse How many of the records a list would give have each of a field's values. Needs crm read.
+// FunnelRecordsWithResponse How many of the records a list would give ever reached each step of a select, and in how many days.
+// Needs crm read.
+//
+// For a deal's stages, how many went from each to the next, and how long a sale takes. A step's `count` is
+// the records that were ever at it, or at a later step: one that skipped a step counts in it, and one that
+// moved back, or on to a choice that isn't a step, still counts for where it had got to. `days` is the
+// average from when a record was made until it first reached the step, over those that did, and `null`
+// when none did.
+//
+// It's read from the records' histories, so it doesn't know what an imported record was before its import:
+// leave those out with `where=created_at[gt]:…`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/crm/{object}/funnel (the `FunnelRecords` operationId).
+func (c *ClientWithResponses) FunnelRecordsWithResponse(ctx context.Context, object ObjectParameter, params *FunnelRecordsParams, reqEditors ...RequestEditorFn) (*FunnelRecordsResponse, error) {
+	rsp, err := c.FunnelRecords(ctx, object, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFunnelRecordsResponse(rsp)
+}
+
+// GroupRecordsWithResponse How many of the records a list would give have each of a field's values, and what an amount adds up to.
+// Needs crm read.
 //
 // `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
 // groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
 // a record once in each of its choices. A relation's are the records it names, at most 100, largest
 // first. The records with no value come last, as `null`, for a relation only when there are some.
+//
+// With `sum`, each group also has what its records' values of that field add up to, and `by` can be left
+// out: the answer is then one group, `null`, of every record that matches. A multi-select's groups each
+// add up all of a record's amount, so together they can be more than the total. An average is the sum
+// over the count, with `where={field}[is]:not_null`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -4346,6 +5499,138 @@ func (c *ClientWithResponses) GetTimelineWithResponse(ctx context.Context, objec
 		return nil, err
 	}
 	return ParseGetTimelineResponse(rsp)
+}
+
+// ParseListFollowUpsResponse parses an HTTP response from a ListFollowUpsWithResponse call
+func ParseListFollowUpsResponse(rsp *http.Response) (*ListFollowUpsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFollowUpsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FollowUps
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddFollowUpResponse parses an HTTP response from a AddFollowUpWithResponse call
+func ParseAddFollowUpResponse(rsp *http.Response) (*AddFollowUpResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddFollowUpResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest FollowUpCreated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveFollowUpResponse parses an HTTP response from a RemoveFollowUpWithResponse call
+func ParseRemoveFollowUpResponse(rsp *http.Response) (*RemoveFollowUpResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveFollowUpResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceFollowUpResponse parses an HTTP response from a ReplaceFollowUpWithResponse call
+func ParseReplaceFollowUpResponse(rsp *http.Response) (*ReplaceFollowUpResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceFollowUpResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FollowUpResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseListObjectsResponse parses an HTTP response from a ListObjectsWithResponse call
@@ -4800,6 +6085,39 @@ func ParseUpdateFieldResponse(rsp *http.Response) (*UpdateFieldResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest FieldResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFunnelRecordsResponse parses an HTTP response from a FunnelRecordsWithResponse call
+func ParseFunnelRecordsResponse(rsp *http.Response) (*FunnelRecordsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FunnelRecordsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Funnel
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
