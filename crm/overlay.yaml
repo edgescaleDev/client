@@ -14,3 +14,64 @@ actions:
     update:
       type: object
       additionalProperties: true
+  # A new field's type and choices stay as v0.3.4 generated them, so its
+  # NewFieldType and string choices keep compiling: the spec's NewField takes
+  # FieldType and choices with labels, which would rename them, and a renamed
+  # enum unprefixes FieldType's constants. Labels are set with UpdateField.
+  # The list is FieldType's, but relation, which a NewField takes only with
+  # to; keep it in step with the spec's FieldType.
+  - target: $.components.schemas.NewField.properties.type
+    remove: true
+  - target: $.components.schemas.NewField.properties.choices
+    remove: true
+  - target: $.components.schemas.NewField.properties
+    update:
+      type:
+        type: string
+        enum: [text, number, emails, phones, currency, date, date_time, select, multi_select, boolean, links, relation, rich_text]
+      choices:
+        type: array
+        items:
+          type: string
+  # The answer that names what it removed stays Name, as in v0.3.4: the
+  # spec's Name schema, the name an object or field is given, would take the
+  # Go name and rename the answer NameResponse. So each use of the schema
+  # gets its string inline, and the schema goes.
+  - target: "$.components.requestBodies.NewObject.content['application/json'].schema.properties.name['$ref']"
+    remove: true
+  - target: "$.components.requestBodies.NewObject.content['application/json'].schema.properties.name"
+    update:
+      type: string
+      pattern: ^[a-z][a-z0-9_]{0,63}$
+  - target: "$.components.requestBodies.NewObject.content['application/json'].schema.properties.singular['$ref']"
+    remove: true
+  - target: "$.components.requestBodies.NewObject.content['application/json'].schema.properties.singular"
+    update:
+      type: string
+      pattern: ^[a-z][a-z0-9_]{0,63}$
+  - target: "$.components.requestBodies.ObjectPatch.content['application/json'].schema.properties.name['$ref']"
+    remove: true
+  - target: "$.components.requestBodies.ObjectPatch.content['application/json'].schema.properties.name"
+    update:
+      type: string
+      pattern: ^[a-z][a-z0-9_]{0,63}$
+  - target: "$.components.requestBodies.ObjectPatch.content['application/json'].schema.properties.singular['$ref']"
+    remove: true
+  - target: "$.components.requestBodies.ObjectPatch.content['application/json'].schema.properties.singular"
+    update:
+      type: string
+      pattern: ^[a-z][a-z0-9_]{0,63}$
+  - target: "$.components.schemas.FieldPatch.properties.name['$ref']"
+    remove: true
+  - target: "$.components.schemas.FieldPatch.properties.name"
+    update:
+      type: string
+      pattern: ^[a-z][a-z0-9_]{0,63}$
+  - target: "$.components.schemas.NewField.properties.name['$ref']"
+    remove: true
+  - target: "$.components.schemas.NewField.properties.name"
+    update:
+      type: string
+      pattern: ^[a-z][a-z0-9_]{0,63}$
+  - target: $.components.schemas.Name
+    remove: true

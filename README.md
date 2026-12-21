@@ -113,9 +113,25 @@ rec, err := client.Decode[crm.Record](c.CRM.CreateRecord(ctx, "contacts", crm.Cr
 }))
 ```
 
-`UpdateRecord` changes only the fields it's sent, and `nil` empties one. `ListObjects` answers the project's objects
-and their fields, and `AddField` adds a custom field. Deleting a record is soft: `ListDeletedRecords` and
-`RestoreRecord` bring it back, and `GetTimeline` answers its history.
+`UpdateRecord` changes only the fields it's sent, and `nil` empties one. Deleting a record is soft:
+`ListDeletedRecords` and `RestoreRecord` bring it back, and `GetTimeline` answers its history.
+
+`ListObjects` answers the project's objects and their fields. A select's `Choices` are its values, which never change,
+and `Labels` maps each to what screens show, so code compares values and shows labels. `AddField` adds a custom field,
+and `AddObject` a custom object. `UpdateField` renames a custom field, sets its `Required`, `Unique` and `Default`, and
+sends a select's whole new list of choices, each a value or a value with a label. Removing a value that records hold is
+a `409`, one error per value, unless `Replace` says where its records go, or `nil` for nowhere:
+
+```go
+var payroll, leave crm.Choice
+label := "Payroll"
+payroll.FromChoice1(crm.Choice1{Value: "payroll", Label: &label})
+leave.FromChoice0("leave") // its value is its label
+field, err := client.Decode[crm.Field](c.CRM.UpdateField(ctx, "companies", "modules", crm.FieldPatch{
+	Choices: &crm.Choices{payroll, leave},
+	Replace: &map[string]*string{"time_off": nil},
+}))
+```
 
 ## Auth's server API
 

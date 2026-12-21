@@ -47,21 +47,26 @@ func (e EventType) Valid() bool {
 
 // Defines values for FieldType.
 const (
-	FieldTypeCurrency FieldType = "currency"
-	FieldTypeDate     FieldType = "date"
-	FieldTypeDateTime FieldType = "date_time"
-	FieldTypeEmails   FieldType = "emails"
-	FieldTypeNumber   FieldType = "number"
-	FieldTypePhones   FieldType = "phones"
-	FieldTypeRelation FieldType = "relation"
-	FieldTypeRichText FieldType = "rich_text"
-	FieldTypeSelect   FieldType = "select"
-	FieldTypeText     FieldType = "text"
+	FieldTypeBoolean     FieldType = "boolean"
+	FieldTypeCurrency    FieldType = "currency"
+	FieldTypeDate        FieldType = "date"
+	FieldTypeDateTime    FieldType = "date_time"
+	FieldTypeEmails      FieldType = "emails"
+	FieldTypeLinks       FieldType = "links"
+	FieldTypeMultiSelect FieldType = "multi_select"
+	FieldTypeNumber      FieldType = "number"
+	FieldTypePhones      FieldType = "phones"
+	FieldTypeRelation    FieldType = "relation"
+	FieldTypeRichText    FieldType = "rich_text"
+	FieldTypeSelect      FieldType = "select"
+	FieldTypeText        FieldType = "text"
 )
 
 // Valid indicates whether the value is a known member of the FieldType enum.
 func (e FieldType) Valid() bool {
 	switch e {
+	case FieldTypeBoolean:
+		return true
 	case FieldTypeCurrency:
 		return true
 	case FieldTypeDate:
@@ -69,6 +74,10 @@ func (e FieldType) Valid() bool {
 	case FieldTypeDateTime:
 		return true
 	case FieldTypeEmails:
+		return true
+	case FieldTypeLinks:
+		return true
+	case FieldTypeMultiSelect:
 		return true
 	case FieldTypeNumber:
 		return true
@@ -89,20 +98,26 @@ func (e FieldType) Valid() bool {
 
 // Defines values for NewFieldType.
 const (
-	NewFieldTypeCurrency NewFieldType = "currency"
-	NewFieldTypeDate     NewFieldType = "date"
-	NewFieldTypeDateTime NewFieldType = "date_time"
-	NewFieldTypeEmails   NewFieldType = "emails"
-	NewFieldTypeNumber   NewFieldType = "number"
-	NewFieldTypePhones   NewFieldType = "phones"
-	NewFieldTypeRichText NewFieldType = "rich_text"
-	NewFieldTypeSelect   NewFieldType = "select"
-	NewFieldTypeText     NewFieldType = "text"
+	NewFieldTypeBoolean     NewFieldType = "boolean"
+	NewFieldTypeCurrency    NewFieldType = "currency"
+	NewFieldTypeDate        NewFieldType = "date"
+	NewFieldTypeDateTime    NewFieldType = "date_time"
+	NewFieldTypeEmails      NewFieldType = "emails"
+	NewFieldTypeLinks       NewFieldType = "links"
+	NewFieldTypeMultiSelect NewFieldType = "multi_select"
+	NewFieldTypeNumber      NewFieldType = "number"
+	NewFieldTypePhones      NewFieldType = "phones"
+	NewFieldTypeRelation    NewFieldType = "relation"
+	NewFieldTypeRichText    NewFieldType = "rich_text"
+	NewFieldTypeSelect      NewFieldType = "select"
+	NewFieldTypeText        NewFieldType = "text"
 )
 
 // Valid indicates whether the value is a known member of the NewFieldType enum.
 func (e NewFieldType) Valid() bool {
 	switch e {
+	case NewFieldTypeBoolean:
+		return true
 	case NewFieldTypeCurrency:
 		return true
 	case NewFieldTypeDate:
@@ -111,9 +126,15 @@ func (e NewFieldType) Valid() bool {
 		return true
 	case NewFieldTypeEmails:
 		return true
+	case NewFieldTypeLinks:
+		return true
+	case NewFieldTypeMultiSelect:
+		return true
 	case NewFieldTypeNumber:
 		return true
 	case NewFieldTypePhones:
+		return true
+	case NewFieldTypeRelation:
 		return true
 	case NewFieldTypeRichText:
 		return true
@@ -125,6 +146,28 @@ func (e NewFieldType) Valid() bool {
 		return false
 	}
 }
+
+// Choice A value, which records hold and never changes, and its label. A string is both.
+type Choice struct {
+	union json.RawMessage
+}
+
+// Choice0 defines model for Choice.0.
+type Choice0 = string
+
+// Choice1 defines model for Choice.1.
+type Choice1 struct {
+	// Label The value when it's left out.
+	//
+	// Example: Demo / activation
+	Label *string `json:"label,omitempty"`
+
+	// Value Example: demo_activation
+	Value string `json:"value"`
+}
+
+// Choices A select's or a multi-select's, and only theirs. Each value once.
+type Choices = []Choice
 
 // Envelope defines model for Envelope.
 type Envelope struct {
@@ -158,25 +201,57 @@ type EventType string
 
 // Field defines model for Field.
 type Field struct {
-	// Choices A select's.
+	// Choices A select's or a multi-select's values, in order.
 	Choices *[]string `json:"choices,omitempty"`
+
+	// Default What a create that leaves the field out gets. null for none.
+	Default interface{} `json:"default"`
+
+	// Labels Each choice's label, by value.
+	//
+	// Example: {"demo_activation":"Demo / activation","new":"New"}
+	Labels *map[string]string `json:"labels,omitempty"`
 
 	// Many Whether a relation names many records.
 	Many *bool  `json:"many,omitempty"`
 	Name string `json:"name"`
 
-	// Standard Made with the project. It can't be removed.
+	// Required Never empty.
+	Required bool `json:"required"`
+
+	// Standard Made with the project or its object. It can't be removed or renamed.
 	Standard bool `json:"standard"`
 
 	// To The objects a relation names records of.
-	To   *[]string `json:"to,omitempty"`
+	To *[]string `json:"to,omitempty"`
+
+	// Type `multi_select` is a list of its choices, each once. `boolean` is `true` or `false`. `links` is a list of
+	// `http` or `https` URLs, at most 20 of at most 2,048 characters each, the first the primary.
 	Type FieldType `json:"type"`
 
 	// Unique Unique among the project's live records.
 	Unique bool `json:"unique"`
 }
 
-// FieldType defines model for FieldType.
+// FieldPatch defines model for FieldPatch.
+type FieldPatch struct {
+	// Choices A select's or a multi-select's, and only theirs. Each value once.
+	Choices *Choices `json:"choices,omitempty"`
+
+	// Default null clears it.
+	Default interface{} `json:"default,omitempty"`
+	Name    *string     `json:"name,omitempty"`
+
+	// Replace Each removed value that records hold, to the new choice they take, or null to empty them.
+	//
+	// Example: {"meeting":null,"screening":"contacting"}
+	Replace  *map[string]*string `json:"replace,omitempty"`
+	Required *bool               `json:"required,omitempty"`
+	Unique   *bool               `json:"unique,omitempty"`
+}
+
+// FieldType `multi_select` is a list of its choices, each once. `boolean` is `true` or `false`. `links` is a list of
+// `http` or `https` URLs, at most 20 of at most 2,048 characters each, the first the primary.
 type FieldType string
 
 // Message defines model for Message.
@@ -191,12 +266,24 @@ type Message struct {
 
 // NewField defines model for NewField.
 type NewField struct {
-	// Choices A select's, and only a select's.
 	Choices *[]string `json:"choices,omitempty"`
 
-	// Name Example: nick_name
-	Name string       `json:"name"`
+	// Default A value of the field's type. Never a relation's or a unique field's.
+	Default interface{} `json:"default,omitempty"`
+
+	// Many A relation that names many records.
+	Many *bool  `json:"many,omitempty"`
+	Name string `json:"name"`
+
+	// Required Needs a default.
+	Required *bool `json:"required,omitempty"`
+
+	// To A relation's objects, the project's own. One, or for one that names many, one or more.
+	To   *[]string    `json:"to,omitempty"`
 	Type NewFieldType `json:"type"`
+
+	// Unique Only a text, number, emails or phones field's.
+	Unique *bool `json:"unique,omitempty"`
 }
 
 // NewFieldType defines model for NewField.Type.
@@ -309,6 +396,14 @@ type Name struct {
 	Success bool `json:"success"`
 }
 
+// ObjectResponse defines model for Object.
+type ObjectResponse struct {
+	Errors   []Message `json:"errors"`
+	Messages []Message `json:"messages"`
+	Result   Object    `json:"result"`
+	Success  bool      `json:"success"`
+}
+
 // Objects defines model for Objects.
 type Objects struct {
 	Errors   []Message `json:"errors"`
@@ -360,8 +455,17 @@ type Webhooks struct {
 	Success  bool      `json:"success"`
 }
 
+// FieldPatchRequestBody defines model for FieldPatch.
+type FieldPatchRequestBody = FieldPatch
+
 // NewFieldRequestBody defines model for NewField.
 type NewFieldRequestBody = NewField
+
+// NewObject defines model for NewObject.
+type NewObject struct {
+	Name     string `json:"name"`
+	Singular string `json:"singular"`
+}
 
 // NewWebhook defines model for NewWebhook.
 type NewWebhook struct {
@@ -369,8 +473,26 @@ type NewWebhook struct {
 	Url string `json:"url"`
 }
 
+// ObjectPatch defines model for ObjectPatch.
+type ObjectPatch struct {
+	Name     *string `json:"name,omitempty"`
+	Singular *string `json:"singular,omitempty"`
+}
+
 // Values defines model for Values.
 type Values map[string]interface{}
+
+// AddObjectJSONBody defines parameters for AddObject.
+type AddObjectJSONBody struct {
+	Name     string `json:"name"`
+	Singular string `json:"singular"`
+}
+
+// UpdateObjectJSONBody defines parameters for UpdateObject.
+type UpdateObjectJSONBody struct {
+	Name     *string `json:"name,omitempty"`
+	Singular *string `json:"singular,omitempty"`
+}
 
 // AddWebhookJSONBody defines parameters for AddWebhook.
 type AddWebhookJSONBody struct {
@@ -409,6 +531,12 @@ type GetTimelineParams struct {
 	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 }
 
+// AddObjectJSONRequestBody defines body for AddObject for application/json ContentType.
+type AddObjectJSONRequestBody AddObjectJSONBody
+
+// UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
+type UpdateObjectJSONRequestBody UpdateObjectJSONBody
+
 // AddWebhookJSONRequestBody defines body for AddWebhook for application/json ContentType.
 type AddWebhookJSONRequestBody AddWebhookJSONBody
 
@@ -417,6 +545,9 @@ type CreateRecordJSONRequestBody CreateRecordJSONBody
 
 // AddFieldJSONRequestBody defines body for AddField for application/json ContentType.
 type AddFieldJSONRequestBody = NewField
+
+// UpdateFieldJSONRequestBody defines body for UpdateField for application/json ContentType.
+type UpdateFieldJSONRequestBody = FieldPatch
 
 // UpdateRecordJSONRequestBody defines body for UpdateRecord for application/json ContentType.
 type UpdateRecordJSONRequestBody UpdateRecordJSONBody
@@ -528,6 +659,68 @@ func (a Record) MarshalJSON() ([]byte, error) {
 	return json.Marshal(object)
 }
 
+// AsChoice0 returns the union data inside the Choice as a Choice0
+func (t Choice) AsChoice0() (Choice0, error) {
+	var body Choice0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromChoice0 overwrites any union data inside the Choice as the provided Choice0
+func (t *Choice) FromChoice0(v Choice0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeChoice0 performs a merge with any union data inside the Choice, using the provided Choice0
+func (t *Choice) MergeChoice0(v Choice0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsChoice1 returns the union data inside the Choice as a Choice1
+func (t Choice) AsChoice1() (Choice1, error) {
+	var body Choice1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromChoice1 overwrites any union data inside the Choice as the provided Choice1
+func (t *Choice) FromChoice1(v Choice1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeChoice1 performs a merge with any union data inside the Choice, using the provided Choice1
+func (t *Choice) MergeChoice1(v Choice1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t Choice) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Choice) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -607,6 +800,46 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/crm/objects (the `ListObjects` operationId).
 	ListObjects(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AddObjectWithBody Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+	// `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+	// Needs crm write.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/crm/objects (the `AddObject` operationId).
+	AddObjectWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddObject Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+	// `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+	// Needs crm write.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/crm/objects (the `AddObject` operationId).
+	AddObject(ctx context.Context, body AddObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveObject Remove a custom object. Its name is free again, and its records are kept, out of sight. A standard
+	// object, or one that another object's relation fields name, is `409`. Needs crm write.
+	//
+	// Corresponds with DELETE /v1/crm/objects/{object} (the `RemoveObject` operationId).
+	RemoveObject(ctx context.Context, object ObjectParameter, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateObjectWithBody Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+	// or both. A standard object is `409`. Needs crm write.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/crm/objects/{object} (the `UpdateObject` operationId).
+	UpdateObjectWithBody(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateObject Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+	// or both. A standard object is `409`. Needs crm write.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/crm/objects/{object} (the `UpdateObject` operationId).
+	UpdateObject(ctx context.Context, object ObjectParameter, body UpdateObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListWebhooks The project's webhook endpoints, oldest first, never their secrets. Needs crm read.
 	//
 	// Corresponds with GET /v1/crm/webhooks (the `ListWebhooks` operationId).
@@ -680,6 +913,22 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/crm/{object}/fields/{field} (the `RemoveField` operationId).
 	RemoveField(ctx context.Context, object ObjectParameter, field FieldParameter, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateFieldWithBody Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+	// default. What's left out stays. Needs crm write.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
+	UpdateFieldWithBody(ctx context.Context, object ObjectParameter, field FieldParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateField Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+	// default. What's left out stays. Needs crm write.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
+	UpdateField(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteRecord Delete a record. No route returns it again. Needs crm write.
 	//
 	// Corresponds with DELETE /v1/crm/{object}/{id} (the `DeleteRecord` operationId).
@@ -729,6 +978,96 @@ type ClientInterface interface {
 // Corresponds with GET /v1/crm/objects (the `ListObjects` operationId).
 func (c *Client) ListObjects(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListObjectsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddObjectWithBody Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+// `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+// Needs crm write.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/crm/objects (the `AddObject` operationId).
+func (c *Client) AddObjectWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddObjectRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddObject Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+// `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+// Needs crm write.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/crm/objects (the `AddObject` operationId).
+func (c *Client) AddObject(ctx context.Context, body AddObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddObjectRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveObject Remove a custom object. Its name is free again, and its records are kept, out of sight. A standard
+// object, or one that another object's relation fields name, is `409`. Needs crm write.
+//
+// Corresponds with DELETE /v1/crm/objects/{object} (the `RemoveObject` operationId).
+func (c *Client) RemoveObject(ctx context.Context, object ObjectParameter, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveObjectRequest(c.Server, object)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateObjectWithBody Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+// or both. A standard object is `409`. Needs crm write.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/crm/objects/{object} (the `UpdateObject` operationId).
+func (c *Client) UpdateObjectWithBody(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateObjectRequestWithBody(c.Server, object, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateObject Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+// or both. A standard object is `409`. Needs crm write.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/crm/objects/{object} (the `UpdateObject` operationId).
+func (c *Client) UpdateObject(ctx context.Context, object ObjectParameter, body UpdateObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateObjectRequest(c.Server, object, body)
 	if err != nil {
 		return nil, err
 	}
@@ -922,6 +1261,42 @@ func (c *Client) RemoveField(ctx context.Context, object ObjectParameter, field 
 	return c.Client.Do(req)
 }
 
+// UpdateFieldWithBody Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+// default. What's left out stays. Needs crm write.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
+func (c *Client) UpdateFieldWithBody(ctx context.Context, object ObjectParameter, field FieldParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateFieldRequestWithBody(c.Server, object, field, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateField Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+// default. What's left out stays. Needs crm write.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
+func (c *Client) UpdateField(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateFieldRequest(c.Server, object, field, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DeleteRecord Delete a record. No route returns it again. Needs crm write.
 //
 // Corresponds with DELETE /v1/crm/{object}/{id} (the `DeleteRecord` operationId).
@@ -1048,6 +1423,127 @@ func NewListObjectsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewAddObjectRequest calls the generic AddObject builder with application/json body
+func NewAddObjectRequest(server string, body AddObjectJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddObjectRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddObjectRequestWithBody constructs an http.Request for the AddObject method, with any body, and a specified content type
+func NewAddObjectRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/objects")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveObjectRequest constructs an http.Request for the RemoveObject method
+func NewRemoveObjectRequest(server string, object ObjectParameter) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "object", object, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/objects/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateObjectRequest calls the generic UpdateObject builder with application/json body
+func NewUpdateObjectRequest(server string, object ObjectParameter, body UpdateObjectJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateObjectRequestWithBody(server, object, "application/json", bodyReader)
+}
+
+// NewUpdateObjectRequestWithBody constructs an http.Request for the UpdateObject method, with any body, and a specified content type
+func NewUpdateObjectRequestWithBody(server string, object ObjectParameter, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "object", object, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/objects/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -1446,6 +1942,60 @@ func NewRemoveFieldRequest(server string, object ObjectParameter, field FieldPar
 	return req, nil
 }
 
+// NewUpdateFieldRequest calls the generic UpdateField builder with application/json body
+func NewUpdateFieldRequest(server string, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateFieldRequestWithBody(server, object, field, "application/json", bodyReader)
+}
+
+// NewUpdateFieldRequestWithBody constructs an http.Request for the UpdateField method, with any body, and a specified content type
+func NewUpdateFieldRequestWithBody(server string, object ObjectParameter, field FieldParameter, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "object", object, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "field", field, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/%s/fields/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteRecordRequest constructs an http.Request for the DeleteRecord method
 func NewDeleteRecordRequest(server string, object ObjectParameter, id IdParameter) (*http.Request, error) {
 	var err error
@@ -1754,6 +2304,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/crm/objects (the `ListObjects` operationId).
 	ListObjectsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListObjectsResponse, error)
 
+	// AddObjectWithBodyWithResponse Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+	// `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+	// Needs crm write.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/crm/objects (the `AddObject` operationId).
+	AddObjectWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddObjectResponse, error)
+
+	// AddObjectWithResponse Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+	// `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+	// Needs crm write.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/crm/objects (the `AddObject` operationId).
+	AddObjectWithResponse(ctx context.Context, body AddObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*AddObjectResponse, error)
+
+	// RemoveObjectWithResponse Remove a custom object. Its name is free again, and its records are kept, out of sight. A standard
+	// object, or one that another object's relation fields name, is `409`. Needs crm write.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/crm/objects/{object} (the `RemoveObject` operationId).
+	RemoveObjectWithResponse(ctx context.Context, object ObjectParameter, reqEditors ...RequestEditorFn) (*RemoveObjectResponse, error)
+
+	// UpdateObjectWithBodyWithResponse Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+	// or both. A standard object is `409`. Needs crm write.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/crm/objects/{object} (the `UpdateObject` operationId).
+	UpdateObjectWithBodyWithResponse(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateObjectResponse, error)
+
+	// UpdateObjectWithResponse Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+	// or both. A standard object is `409`. Needs crm write.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/crm/objects/{object} (the `UpdateObject` operationId).
+	UpdateObjectWithResponse(ctx context.Context, object ObjectParameter, body UpdateObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateObjectResponse, error)
+
 	// ListWebhooksWithResponse The project's webhook endpoints, oldest first, never their secrets. Needs crm read.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -1836,6 +2428,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /v1/crm/{object}/fields/{field} (the `RemoveField` operationId).
 	RemoveFieldWithResponse(ctx context.Context, object ObjectParameter, field FieldParameter, reqEditors ...RequestEditorFn) (*RemoveFieldResponse, error)
+
+	// UpdateFieldWithBodyWithResponse Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+	// default. What's left out stays. Needs crm write.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
+	UpdateFieldWithBodyWithResponse(ctx context.Context, object ObjectParameter, field FieldParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFieldResponse, error)
+
+	// UpdateFieldWithResponse Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+	// default. What's left out stays. Needs crm write.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
+	UpdateFieldWithResponse(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFieldResponse, error)
 
 	// DeleteRecordWithResponse Delete a record. No route returns it again. Needs crm write.
 	//
@@ -1931,6 +2539,150 @@ func (r ListObjectsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListObjectsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddObjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ObjectResponse
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddObjectResponse) GetJSON201() *ObjectResponse {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddObjectResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddObjectResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddObjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddObjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddObjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveObjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Name
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveObjectResponse) GetJSON200() *Name {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveObjectResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveObjectResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveObjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveObjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveObjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateObjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ObjectResponse
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateObjectResponse) GetJSON200() *ObjectResponse {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateObjectResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateObjectResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateObjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateObjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateObjectResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2321,6 +3073,54 @@ func (r RemoveFieldResponse) ContentType() string {
 	return ""
 }
 
+type UpdateFieldResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FieldResponse
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateFieldResponse) GetJSON200() *FieldResponse {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateFieldResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateFieldResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateFieldResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateFieldResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateFieldResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteRecordResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -2574,6 +3374,78 @@ func (c *ClientWithResponses) ListObjectsWithResponse(ctx context.Context, reqEd
 	return ParseListObjectsResponse(rsp)
 }
 
+// AddObjectWithBodyWithResponse Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+// `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+// Needs crm write.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/crm/objects (the `AddObject` operationId).
+func (c *ClientWithResponses) AddObjectWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddObjectResponse, error) {
+	rsp, err := c.AddObjectWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddObjectResponse(rsp)
+}
+
+// AddObjectWithResponse Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+// `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+// Needs crm write.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/crm/objects (the `AddObject` operationId).
+func (c *ClientWithResponses) AddObjectWithResponse(ctx context.Context, body AddObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*AddObjectResponse, error) {
+	rsp, err := c.AddObject(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddObjectResponse(rsp)
+}
+
+// RemoveObjectWithResponse Remove a custom object. Its name is free again, and its records are kept, out of sight. A standard
+// object, or one that another object's relation fields name, is `409`. Needs crm write.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/crm/objects/{object} (the `RemoveObject` operationId).
+func (c *ClientWithResponses) RemoveObjectWithResponse(ctx context.Context, object ObjectParameter, reqEditors ...RequestEditorFn) (*RemoveObjectResponse, error) {
+	rsp, err := c.RemoveObject(ctx, object, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveObjectResponse(rsp)
+}
+
+// UpdateObjectWithBodyWithResponse Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+// or both. A standard object is `409`. Needs crm write.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/crm/objects/{object} (the `UpdateObject` operationId).
+func (c *ClientWithResponses) UpdateObjectWithBodyWithResponse(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateObjectResponse, error) {
+	rsp, err := c.UpdateObjectWithBody(ctx, object, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateObjectResponse(rsp)
+}
+
+// UpdateObjectWithResponse Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+// or both. A standard object is `409`. Needs crm write.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/crm/objects/{object} (the `UpdateObject` operationId).
+func (c *ClientWithResponses) UpdateObjectWithResponse(ctx context.Context, object ObjectParameter, body UpdateObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateObjectResponse, error) {
+	rsp, err := c.UpdateObject(ctx, object, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateObjectResponse(rsp)
+}
+
 // ListWebhooksWithResponse The project's webhook endpoints, oldest first, never their secrets. Needs crm read.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -2723,6 +3595,34 @@ func (c *ClientWithResponses) RemoveFieldWithResponse(ctx context.Context, objec
 	return ParseRemoveFieldResponse(rsp)
 }
 
+// UpdateFieldWithBodyWithResponse Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+// default. What's left out stays. Needs crm write.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
+func (c *ClientWithResponses) UpdateFieldWithBodyWithResponse(ctx context.Context, object ObjectParameter, field FieldParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFieldResponse, error) {
+	rsp, err := c.UpdateFieldWithBody(ctx, object, field, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateFieldResponse(rsp)
+}
+
+// UpdateFieldWithResponse Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+// default. What's left out stays. Needs crm write.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
+func (c *ClientWithResponses) UpdateFieldWithResponse(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFieldResponse, error) {
+	rsp, err := c.UpdateField(ctx, object, field, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateFieldResponse(rsp)
+}
+
 // DeleteRecordWithResponse Delete a record. No route returns it again. Needs crm write.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -2826,6 +3726,105 @@ func ParseListObjectsResponse(rsp *http.Response) (*ListObjectsResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Objects
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddObjectResponse parses an HTTP response from a AddObjectWithResponse call
+func ParseAddObjectResponse(rsp *http.Response) (*AddObjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddObjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ObjectResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveObjectResponse parses an HTTP response from a RemoveObjectWithResponse call
+func ParseRemoveObjectResponse(rsp *http.Response) (*RemoveObjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveObjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Name
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateObjectResponse parses an HTTP response from a UpdateObjectWithResponse call
+func ParseUpdateObjectResponse(rsp *http.Response) (*UpdateObjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateObjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ObjectResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -3090,6 +4089,39 @@ func ParseRemoveFieldResponse(rsp *http.Response) (*RemoveFieldResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Name
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateFieldResponse parses an HTTP response from a UpdateFieldWithResponse call
+func ParseUpdateFieldResponse(rsp *http.Response) (*UpdateFieldResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateFieldResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FieldResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
