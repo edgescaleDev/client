@@ -113,6 +113,22 @@ rec, err := client.Decode[crm.Record](c.CRM.CreateRecord(ctx, "contacts", crm.Cr
 }))
 ```
 
+`ListRecordsParams` also takes `Where`: conditions such as `stage[in]:["new","customer"]`, joined by `and(…)` and
+`or(…)`. It takes `Sort`, up to three fields, each with `-` for descending, and `Q`, a search of text, emails, phones
+and links. `GroupRecords` counts records by a select, a yes/no or a relation. `crm.Match` makes a create an upsert by
+a unique field: a live record with that value is updated, `200`, and with none it's made, `201`. `BatchRecords` sends
+up to 100 records and answers each one on its own. With `DryRun`, it only checks them:
+
+```go
+where, sort := "and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)", "due_at"
+overdue, err := client.Decode[[]crm.Record](c.CRM.ListRecords(ctx, "tasks", &crm.ListRecordsParams{Where: &where, Sort: &sort}))
+
+company, err := client.Decode[crm.Record](c.CRM.CreateRecord(ctx, "companies", crm.CreateRecordJSONRequestBody{
+	"name":        "Basra Dates",
+	"external_id": "t-1", // a unique custom field
+}, crm.Match("external_id")))
+```
+
 `UpdateRecord` changes only the fields it's sent, and `nil` empties one. Deleting a record is soft:
 `ListDeletedRecords` and `RestoreRecord` bring it back, and `GetTimeline` answers its history.
 
