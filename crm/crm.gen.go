@@ -254,6 +254,14 @@ type FieldPatch struct {
 // `http` or `https` URLs, at most 20 of at most 2,048 characters each, the first the primary.
 type FieldType string
 
+// Group defines model for Group.
+type Group struct {
+	Count int `json:"count"`
+
+	// Value A choice, true or false, or a record's ID; null for no value.
+	Value interface{} `json:"value"`
+}
+
 // Message defines model for Message.
 type Message struct {
 	Code    int    `json:"code"`
@@ -326,12 +334,25 @@ type Record struct {
 	AdditionalProperties map[string]interface{} `json:"-"`
 }
 
+// Result defines model for Result.
+type Result struct {
+	Created *bool    `json:"created,omitempty"`
+	Error   *Message `json:"error,omitempty"`
+
+	// Id The record's; none for one a dry run would make.
+	Id    *openapi_types.UUID `json:"id,omitempty"`
+	Index int                 `json:"index"`
+}
+
 // Webhook defines model for Webhook.
 type Webhook struct {
 	CreatedAt time.Time          `json:"created_at"`
 	Id        openapi_types.UUID `json:"id"`
 	Url       string             `json:"url"`
 }
+
+// By Example: stage
+type By = string
 
 // FieldParameter Example: nick_name
 type FieldParameter = string
@@ -350,6 +371,15 @@ type Page = int
 
 // PerPage defines model for per_page.
 type PerPage = int
+
+// Q Example: ali hassan
+type Q = string
+
+// Sort Example: -priority_score,due_at
+type Sort = string
+
+// Where Example: and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)
+type Where = string
 
 // Events defines model for Events.
 type Events struct {
@@ -373,6 +403,14 @@ type FieldResponse struct {
 	Errors   []Message `json:"errors"`
 	Messages []Message `json:"messages"`
 	Result   Field     `json:"result"`
+	Success  bool      `json:"success"`
+}
+
+// Groups defines model for Groups.
+type Groups struct {
+	Errors   []Message `json:"errors"`
+	Messages []Message `json:"messages"`
+	Result   []Group   `json:"result"`
 	Success  bool      `json:"success"`
 }
 
@@ -432,6 +470,14 @@ type Records struct {
 	Success    bool      `json:"success"`
 }
 
+// Results defines model for Results.
+type Results struct {
+	Errors   []Message `json:"errors"`
+	Messages []Message `json:"messages"`
+	Result   []Result  `json:"result"`
+	Success  bool      `json:"success"`
+}
+
 // WebhookCreated defines model for WebhookCreated.
 type WebhookCreated struct {
 	Errors   []Message `json:"errors"`
@@ -453,6 +499,15 @@ type Webhooks struct {
 	Messages []Message `json:"messages"`
 	Result   []Webhook `json:"result"`
 	Success  bool      `json:"success"`
+}
+
+// Batch defines model for Batch.
+type Batch struct {
+	DryRun *bool `json:"dry_run,omitempty"`
+
+	// Match As createRecord's match, for every record.
+	Match   *string                  `json:"match,omitempty"`
+	Records []map[string]interface{} `json:"records"`
 }
 
 // FieldPatchRequestBody defines model for FieldPatch.
@@ -505,6 +560,28 @@ type ListRecordsParams struct {
 	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
 	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
 
+	// Where Conditions, after Twenty's REST filters: `field[op]:value`, joined by `and(…)` and `or(…)`, which
+	// nest 3 deep, and a comma at the top is `and`. A value is bare (letters, digits, `.`, `-`, `+`, `:`, `@`
+	// and `_`) or a JSON string in double quotes; `in` takes a list in brackets, of at most 100. `eq`,
+	// `neq` and `in` work on text, numbers, emails, phones, dates, selects, multi-selects, yes/no, links
+	// and relations (by a record's ID); `gt`, `gte`, `lt` and `lte` on numbers, dates, dates and times,
+	// `created_at` and `updated_at`; `is` takes `null` or `not_null` on every field. On a list, `eq` and
+	// `in` match any item, and `neq` matches a record with no item equal. `neq` matches a record with no
+	// value. Text and emails ignore case. At most 20 conditions. A bad expression, an operator a field's
+	// type doesn't take, or a value its type refuses, is `400` naming it. Encode a `+` as `%2B`.
+	Where *Where `form:"where,omitempty" json:"where,omitempty"`
+
+	// Sort Up to three fields, each with `-` for descending: text (ignoring case), numbers, dates, dates and
+	// times, yes/no, a select in its choices' order, `created_at` and `updated_at`. A record without a value
+	// comes last both ways, and ties are newest first.
+	Sort *Sort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Q A search of the record's text, emails, phones and links fields: each word somewhere in one of their
+	// values, ignoring case. A `q` that's all digits once spaces, `-`, `(`, `)` and a leading `+` are
+	// dropped is one phone number, matched without its leading zeros: `0770 123 4567` finds
+	// `+9647701234567`. At most 20 words.
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
 	// Filter Any other parameter filters by a field, exactly, once each: `?{field}=value`, such as
 	// `contacts?emails=ali@example.com&city=baghdad`. Text and emails ignore case. On a list, any item
 	// matches, so `emails` finds a contact by any of its emails. A relation filters by a record's ID:
@@ -516,10 +593,49 @@ type ListRecordsParams struct {
 // CreateRecordJSONBody defines parameters for CreateRecord.
 type CreateRecordJSONBody map[string]interface{}
 
+// BatchRecordsJSONBody defines parameters for BatchRecords.
+type BatchRecordsJSONBody struct {
+	DryRun *bool `json:"dry_run,omitempty"`
+
+	// Match As createRecord's match, for every record.
+	Match   *string                  `json:"match,omitempty"`
+	Records []map[string]interface{} `json:"records"`
+}
+
 // ListDeletedRecordsParams defines parameters for ListDeletedRecords.
 type ListDeletedRecordsParams struct {
 	Page    *Page    `form:"page,omitempty" json:"page,omitempty"`
 	PerPage *PerPage `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// GroupRecordsParams defines parameters for GroupRecords.
+type GroupRecordsParams struct {
+	// By The field to group by.
+	By By `form:"by" json:"by"`
+
+	// Where Conditions, after Twenty's REST filters: `field[op]:value`, joined by `and(…)` and `or(…)`, which
+	// nest 3 deep, and a comma at the top is `and`. A value is bare (letters, digits, `.`, `-`, `+`, `:`, `@`
+	// and `_`) or a JSON string in double quotes; `in` takes a list in brackets, of at most 100. `eq`,
+	// `neq` and `in` work on text, numbers, emails, phones, dates, selects, multi-selects, yes/no, links
+	// and relations (by a record's ID); `gt`, `gte`, `lt` and `lte` on numbers, dates, dates and times,
+	// `created_at` and `updated_at`; `is` takes `null` or `not_null` on every field. On a list, `eq` and
+	// `in` match any item, and `neq` matches a record with no item equal. `neq` matches a record with no
+	// value. Text and emails ignore case. At most 20 conditions. A bad expression, an operator a field's
+	// type doesn't take, or a value its type refuses, is `400` naming it. Encode a `+` as `%2B`.
+	Where *Where `form:"where,omitempty" json:"where,omitempty"`
+
+	// Q A search of the record's text, emails, phones and links fields: each word somewhere in one of their
+	// values, ignoring case. A `q` that's all digits once spaces, `-`, `(`, `)` and a leading `+` are
+	// dropped is one phone number, matched without its leading zeros: `0770 123 4567` finds
+	// `+9647701234567`. At most 20 words.
+	Q *Q `form:"q,omitempty" json:"q,omitempty"`
+
+	// Filter Any other parameter filters by a field, exactly, once each: `?{field}=value`, such as
+	// `contacts?emails=ali@example.com&city=baghdad`. Text and emails ignore case. On a list, any item
+	// matches, so `emails` finds a contact by any of its emails. A relation filters by a record's ID:
+	// `deals?company_id=…`, `notes?links=…`. Text, numbers, emails, phones, dates and selects filter;
+	// another field, or one the object hasn't, is `400`. Encode a phone's `+` as `%2B`.
+	Filter *Filter `form:"filter,omitempty" json:"filter,omitempty"`
 }
 
 // UpdateRecordJSONBody defines parameters for UpdateRecord.
@@ -542,6 +658,9 @@ type AddWebhookJSONRequestBody AddWebhookJSONBody
 
 // CreateRecordJSONRequestBody defines body for CreateRecord for application/json ContentType.
 type CreateRecordJSONRequestBody CreateRecordJSONBody
+
+// BatchRecordsJSONRequestBody defines body for BatchRecords for application/json ContentType.
+type BatchRecordsJSONRequestBody BatchRecordsJSONBody
 
 // AddFieldJSONRequestBody defines body for AddField for application/json ContentType.
 type AddFieldJSONRequestBody = NewField
@@ -870,24 +989,61 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/crm/webhooks/{id} (the `RemoveWebhook` operationId).
 	RemoveWebhook(ctx context.Context, id IdParameter, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListRecords The project's records of the object, newest first, by page. Needs crm read.
+	// ListRecords The project's records of the object, by page, in sort's order, then newest first. Needs crm read.
+	//
+	// Every filter, `where` and `q` must match. For example, each of these is one call:
+	// `tasks?where=and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)&sort=due_at`,
+	// `companies?where=and(trial_ends[gte]:2026-12-01,trial_ends[lte]:2026-12-31)`,
+	// `deals?where=stage[in]:[qualified,trial,proposal]`.
 	//
 	// Corresponds with GET /v1/crm/{object} (the `ListRecords` operationId).
 	ListRecords(ctx context.Context, object ObjectParameter, params *ListRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateRecordWithBody Make a record of the object. Needs crm write.
+	// CreateRecordWithBody Make a record of the object, or with match, upsert it. Needs crm write.
+	//
+	// With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+	// a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+	// upserts of one value at once make one record.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/crm/{object} (the `CreateRecord` operationId).
 	CreateRecordWithBody(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateRecord Make a record of the object. Needs crm write.
+	// CreateRecord Make a record of the object, or with match, upsert it. Needs crm write.
+	//
+	// With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+	// a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+	// upserts of one value at once make one record.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/crm/{object} (the `CreateRecord` operationId).
 	CreateRecord(ctx context.Context, object ObjectParameter, body CreateRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BatchRecordsWithBody Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
+	//
+	// Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+	// event and reminder as a single write would. The answer is `200` with each record's result in order:
+	// its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+	// `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/crm/{object}/batch (the `BatchRecords` operationId).
+	BatchRecordsWithBody(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BatchRecords Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
+	//
+	// Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+	// event and reminder as a single write would. The answer is `200` with each record's result in order:
+	// its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+	// `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/crm/{object}/batch (the `BatchRecords` operationId).
+	BatchRecords(ctx context.Context, object ObjectParameter, body BatchRecordsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDeletedRecords The object's deleted records, most recently deleted first, by page, each with deleted_at. Needs crm read.
 	//
@@ -928,6 +1084,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
 	UpdateField(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GroupRecords How many of the records a list would give have each of a field's values. Needs crm read.
+	//
+	// `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
+	// groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
+	// a record once in each of its choices. A relation's are the records it names, at most 100, largest
+	// first. The records with no value come last, as `null`, for a relation only when there are some.
+	//
+	// Corresponds with GET /v1/crm/{object}/groups (the `GroupRecords` operationId).
+	GroupRecords(ctx context.Context, object ObjectParameter, params *GroupRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteRecord Delete a record. No route returns it again. Needs crm write.
 	//
@@ -1148,7 +1314,12 @@ func (c *Client) RemoveWebhook(ctx context.Context, id IdParameter, reqEditors .
 	return c.Client.Do(req)
 }
 
-// ListRecords The project's records of the object, newest first, by page. Needs crm read.
+// ListRecords The project's records of the object, by page, in sort's order, then newest first. Needs crm read.
+//
+// Every filter, `where` and `q` must match. For example, each of these is one call:
+// `tasks?where=and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)&sort=due_at`,
+// `companies?where=and(trial_ends[gte]:2026-12-01,trial_ends[lte]:2026-12-31)`,
+// `deals?where=stage[in]:[qualified,trial,proposal]`.
 //
 // Corresponds with GET /v1/crm/{object} (the `ListRecords` operationId).
 func (c *Client) ListRecords(ctx context.Context, object ObjectParameter, params *ListRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1163,7 +1334,11 @@ func (c *Client) ListRecords(ctx context.Context, object ObjectParameter, params
 	return c.Client.Do(req)
 }
 
-// CreateRecordWithBody Make a record of the object. Needs crm write.
+// CreateRecordWithBody Make a record of the object, or with match, upsert it. Needs crm write.
+//
+// With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+// a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+// upserts of one value at once make one record.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1180,13 +1355,61 @@ func (c *Client) CreateRecordWithBody(ctx context.Context, object ObjectParamete
 	return c.Client.Do(req)
 }
 
-// CreateRecord Make a record of the object. Needs crm write.
+// CreateRecord Make a record of the object, or with match, upsert it. Needs crm write.
+//
+// With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+// a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+// upserts of one value at once make one record.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/crm/{object} (the `CreateRecord` operationId).
 func (c *Client) CreateRecord(ctx context.Context, object ObjectParameter, body CreateRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateRecordRequest(c.Server, object, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BatchRecordsWithBody Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
+//
+// Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+// event and reminder as a single write would. The answer is `200` with each record's result in order:
+// its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+// `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/crm/{object}/batch (the `BatchRecords` operationId).
+func (c *Client) BatchRecordsWithBody(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBatchRecordsRequestWithBody(c.Server, object, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BatchRecords Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
+//
+// Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+// event and reminder as a single write would. The answer is `200` with each record's result in order:
+// its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+// `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/crm/{object}/batch (the `BatchRecords` operationId).
+func (c *Client) BatchRecords(ctx context.Context, object ObjectParameter, body BatchRecordsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBatchRecordsRequest(c.Server, object, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1287,6 +1510,26 @@ func (c *Client) UpdateFieldWithBody(ctx context.Context, object ObjectParameter
 // Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
 func (c *Client) UpdateField(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateFieldRequest(c.Server, object, field, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GroupRecords How many of the records a list would give have each of a field's values. Needs crm read.
+//
+// `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
+// groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
+// a record once in each of its choices. A relation's are the records it names, at most 100, largest
+// first. The records with no value come last, as `null`, for a relation only when there are some.
+//
+// Corresponds with GET /v1/crm/{object}/groups (the `GroupRecords` operationId).
+func (c *Client) GroupRecords(ctx context.Context, object ObjectParameter, params *GroupRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGroupRecordsRequest(c.Server, object, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1708,6 +1951,42 @@ func NewListRecordsRequest(server string, object ObjectParameter, params *ListRe
 
 		}
 
+		if params.Where != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "where", *params.Where, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Filter != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "object", Format: ""}); err != nil {
@@ -1762,6 +2041,53 @@ func NewCreateRecordRequestWithBody(server string, object ObjectParameter, conte
 	}
 
 	operationPath := fmt.Sprintf("/v1/crm/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBatchRecordsRequest calls the generic BatchRecords builder with application/json body
+func NewBatchRecordsRequest(server string, object ObjectParameter, body BatchRecordsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBatchRecordsRequestWithBody(server, object, "application/json", bodyReader)
+}
+
+// NewBatchRecordsRequestWithBody constructs an http.Request for the BatchRecords method, with any body, and a specified content type
+func NewBatchRecordsRequestWithBody(server string, object ObjectParameter, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "object", object, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/%s/batch", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1992,6 +2318,99 @@ func NewUpdateFieldRequestWithBody(server string, object ObjectParameter, field 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGroupRecordsRequest constructs an http.Request for the GroupRecords method
+func NewGroupRecordsRequest(server string, object ObjectParameter, params *GroupRecordsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "object", object, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/crm/%s/groups", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "by", params.By, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Where != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "where", *params.Where, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "object", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -2380,26 +2799,63 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/crm/webhooks/{id} (the `RemoveWebhook` operationId).
 	RemoveWebhookWithResponse(ctx context.Context, id IdParameter, reqEditors ...RequestEditorFn) (*RemoveWebhookResponse, error)
 
-	// ListRecordsWithResponse The project's records of the object, newest first, by page. Needs crm read.
+	// ListRecordsWithResponse The project's records of the object, by page, in sort's order, then newest first. Needs crm read.
+	//
+	// Every filter, `where` and `q` must match. For example, each of these is one call:
+	// `tasks?where=and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)&sort=due_at`,
+	// `companies?where=and(trial_ends[gte]:2026-12-01,trial_ends[lte]:2026-12-31)`,
+	// `deals?where=stage[in]:[qualified,trial,proposal]`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/crm/{object} (the `ListRecords` operationId).
 	ListRecordsWithResponse(ctx context.Context, object ObjectParameter, params *ListRecordsParams, reqEditors ...RequestEditorFn) (*ListRecordsResponse, error)
 
-	// CreateRecordWithBodyWithResponse Make a record of the object. Needs crm write.
+	// CreateRecordWithBodyWithResponse Make a record of the object, or with match, upsert it. Needs crm write.
+	//
+	// With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+	// a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+	// upserts of one value at once make one record.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/crm/{object} (the `CreateRecord` operationId).
 	CreateRecordWithBodyWithResponse(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRecordResponse, error)
 
-	// CreateRecordWithResponse Make a record of the object. Needs crm write.
+	// CreateRecordWithResponse Make a record of the object, or with match, upsert it. Needs crm write.
+	//
+	// With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+	// a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+	// upserts of one value at once make one record.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/crm/{object} (the `CreateRecord` operationId).
 	CreateRecordWithResponse(ctx context.Context, object ObjectParameter, body CreateRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRecordResponse, error)
+
+	// BatchRecordsWithBodyWithResponse Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
+	//
+	// Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+	// event and reminder as a single write would. The answer is `200` with each record's result in order:
+	// its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+	// `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/crm/{object}/batch (the `BatchRecords` operationId).
+	BatchRecordsWithBodyWithResponse(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BatchRecordsResponse, error)
+
+	// BatchRecordsWithResponse Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
+	//
+	// Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+	// event and reminder as a single write would. The answer is `200` with each record's result in order:
+	// its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+	// `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/crm/{object}/batch (the `BatchRecords` operationId).
+	BatchRecordsWithResponse(ctx context.Context, object ObjectParameter, body BatchRecordsJSONRequestBody, reqEditors ...RequestEditorFn) (*BatchRecordsResponse, error)
 
 	// ListDeletedRecordsWithResponse The object's deleted records, most recently deleted first, by page, each with deleted_at. Needs crm read.
 	//
@@ -2444,6 +2900,18 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/crm/{object}/fields/{field} (the `UpdateField` operationId).
 	UpdateFieldWithResponse(ctx context.Context, object ObjectParameter, field FieldParameter, body UpdateFieldJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFieldResponse, error)
+
+	// GroupRecordsWithResponse How many of the records a list would give have each of a field's values. Needs crm read.
+	//
+	// `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
+	// groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
+	// a record once in each of its choices. A relation's are the records it names, at most 100, largest
+	// first. The records with no value come last, as `null`, for a relation only when there are some.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/crm/{object}/groups (the `GroupRecords` operationId).
+	GroupRecordsWithResponse(ctx context.Context, object ObjectParameter, params *GroupRecordsParams, reqEditors ...RequestEditorFn) (*GroupRecordsResponse, error)
 
 	// DeleteRecordWithResponse Delete a record. No route returns it again. Needs crm write.
 	//
@@ -2884,10 +3352,17 @@ func (r ListRecordsResponse) ContentType() string {
 type CreateRecordResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecordResponse
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *RecordResponse
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateRecordResponse) GetJSON200() *RecordResponse {
+	return r.JSON200
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -2923,6 +3398,54 @@ func (r CreateRecordResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateRecordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type BatchRecordsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Results
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BatchRecordsResponse) GetJSON200() *Results {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r BatchRecordsResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r BatchRecordsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BatchRecordsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BatchRecordsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BatchRecordsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3115,6 +3638,54 @@ func (r UpdateFieldResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateFieldResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GroupRecordsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Groups
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GroupRecordsResponse) GetJSON200() *Groups {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GroupRecordsResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GroupRecordsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GroupRecordsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GroupRecordsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GroupRecordsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3504,7 +4075,12 @@ func (c *ClientWithResponses) RemoveWebhookWithResponse(ctx context.Context, id 
 	return ParseRemoveWebhookResponse(rsp)
 }
 
-// ListRecordsWithResponse The project's records of the object, newest first, by page. Needs crm read.
+// ListRecordsWithResponse The project's records of the object, by page, in sort's order, then newest first. Needs crm read.
+//
+// Every filter, `where` and `q` must match. For example, each of these is one call:
+// `tasks?where=and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)&sort=due_at`,
+// `companies?where=and(trial_ends[gte]:2026-12-01,trial_ends[lte]:2026-12-31)`,
+// `deals?where=stage[in]:[qualified,trial,proposal]`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -3517,7 +4093,11 @@ func (c *ClientWithResponses) ListRecordsWithResponse(ctx context.Context, objec
 	return ParseListRecordsResponse(rsp)
 }
 
-// CreateRecordWithBodyWithResponse Make a record of the object. Needs crm write.
+// CreateRecordWithBodyWithResponse Make a record of the object, or with match, upsert it. Needs crm write.
+//
+// With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+// a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+// upserts of one value at once make one record.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -3530,7 +4110,11 @@ func (c *ClientWithResponses) CreateRecordWithBodyWithResponse(ctx context.Conte
 	return ParseCreateRecordResponse(rsp)
 }
 
-// CreateRecordWithResponse Make a record of the object. Needs crm write.
+// CreateRecordWithResponse Make a record of the object, or with match, upsert it. Needs crm write.
+//
+// With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+// a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+// upserts of one value at once make one record.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -3541,6 +4125,42 @@ func (c *ClientWithResponses) CreateRecordWithResponse(ctx context.Context, obje
 		return nil, err
 	}
 	return ParseCreateRecordResponse(rsp)
+}
+
+// BatchRecordsWithBodyWithResponse Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
+//
+// Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+// event and reminder as a single write would. The answer is `200` with each record's result in order:
+// its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+// `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/crm/{object}/batch (the `BatchRecords` operationId).
+func (c *ClientWithResponses) BatchRecordsWithBodyWithResponse(ctx context.Context, object ObjectParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BatchRecordsResponse, error) {
+	rsp, err := c.BatchRecordsWithBody(ctx, object, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBatchRecordsResponse(rsp)
+}
+
+// BatchRecordsWithResponse Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
+//
+// Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+// event and reminder as a single write would. The answer is `200` with each record's result in order:
+// its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+// `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/crm/{object}/batch (the `BatchRecords` operationId).
+func (c *ClientWithResponses) BatchRecordsWithResponse(ctx context.Context, object ObjectParameter, body BatchRecordsJSONRequestBody, reqEditors ...RequestEditorFn) (*BatchRecordsResponse, error) {
+	rsp, err := c.BatchRecords(ctx, object, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBatchRecordsResponse(rsp)
 }
 
 // ListDeletedRecordsWithResponse The object's deleted records, most recently deleted first, by page, each with deleted_at. Needs crm read.
@@ -3621,6 +4241,24 @@ func (c *ClientWithResponses) UpdateFieldWithResponse(ctx context.Context, objec
 		return nil, err
 	}
 	return ParseUpdateFieldResponse(rsp)
+}
+
+// GroupRecordsWithResponse How many of the records a list would give have each of a field's values. Needs crm read.
+//
+// `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
+// groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
+// a record once in each of its choices. A relation's are the records it names, at most 100, largest
+// first. The records with no value come last, as `null`, for a relation only when there are some.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/crm/{object}/groups (the `GroupRecords` operationId).
+func (c *ClientWithResponses) GroupRecordsWithResponse(ctx context.Context, object ObjectParameter, params *GroupRecordsParams, reqEditors ...RequestEditorFn) (*GroupRecordsResponse, error) {
+	rsp, err := c.GroupRecords(ctx, object, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGroupRecordsResponse(rsp)
 }
 
 // DeleteRecordWithResponse Delete a record. No route returns it again. Needs crm write.
@@ -3988,12 +4626,52 @@ func ParseCreateRecordResponse(rsp *http.Response) (*CreateRecordResponse, error
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecordResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
 		var dest RecordResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseBatchRecordsResponse parses an HTTP response from a BatchRecordsWithResponse call
+func ParseBatchRecordsResponse(rsp *http.Response) (*BatchRecordsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BatchRecordsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Results
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Failure
@@ -4122,6 +4800,39 @@ func ParseUpdateFieldResponse(rsp *http.Response) (*UpdateFieldResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest FieldResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGroupRecordsResponse parses an HTTP response from a GroupRecordsWithResponse call
+func ParseGroupRecordsResponse(rsp *http.Response) (*GroupRecordsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GroupRecordsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Groups
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

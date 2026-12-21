@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale CRM API
   version: 0.1.0
-  x-source: b7a3dd8daa736dcd7c43721a9785009f0dafd54e
+  x-source: 292930bb0126c5b02f0ea89eb716dd1a5f88f527
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
@@ -14,29 +14,45 @@ security:
 paths:
   /v1/crm/{object}:
     get:
+      description: |
+        Every filter, `where` and `q` must match. For example, each of these is one call:
+        `tasks?where=and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)&sort=due_at`,
+        `companies?where=and(trial_ends[gte]:2026-12-01,trial_ends[lte]:2026-12-31)`,
+        `deals?where=stage[in]:[qualified,trial,proposal]`.
       operationId: listRecords
       parameters:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/per_page'
+        - $ref: '#/components/parameters/where'
+        - $ref: '#/components/parameters/sort'
+        - $ref: '#/components/parameters/q'
         - $ref: '#/components/parameters/filter'
       responses:
         "200":
           $ref: '#/components/responses/Records'
         default:
           $ref: '#/components/responses/Failure'
-      summary: The project's records of the object, newest first, by page. Needs crm read.
+      summary: The project's records of the object, by page, in sort's order, then newest first. Needs crm read.
     parameters:
       - $ref: '#/components/parameters/object'
     post:
+      description: |
+        With `?match={field}`, a unique field the body sends, a live record with that value takes the body as
+        a JSON merge patch, `200`; with none, the record is made, `201`. A deleted record isn't matched. Two
+        upserts of one value at once make one record.
       operationId: createRecord
+      parameters:
+        - $ref: '#/components/parameters/match'
       requestBody:
         $ref: '#/components/requestBodies/Values'
       responses:
+        "200":
+          $ref: '#/components/responses/Record'
         "201":
           $ref: '#/components/responses/Record'
         default:
           $ref: '#/components/responses/Failure'
-      summary: Make a record of the object. Needs crm write.
+      summary: Make a record of the object, or with match, upsert it. Needs crm write.
   /v1/crm/{object}/{id}:
     delete:
       operationId: deleteRecord
@@ -103,6 +119,24 @@ paths:
     parameters:
       - $ref: '#/components/parameters/object'
       - $ref: '#/components/parameters/id'
+  /v1/crm/{object}/batch:
+    parameters:
+      - $ref: '#/components/parameters/object'
+    post:
+      description: |
+        Each record is written in a transaction of its own, so one refused doesn't stop the rest, and gets its
+        event and reminder as a single write would. The answer is `200` with each record's result in order:
+        its `id` and whether it was `created`, or the `error` a single write would give, pointing under
+        `/records/{index}`. A dry run writes nothing, and answers no `id` for a record it would make.
+      operationId: batchRecords
+      requestBody:
+        $ref: '#/components/requestBodies/Batch'
+      responses:
+        "200":
+          $ref: '#/components/responses/Results'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Make, or with match upsert, up to 100 records, each on its own. Needs crm write.
   /v1/crm/{object}/deleted:
     get:
       operationId: listDeletedRecords
@@ -154,6 +188,27 @@ paths:
       summary: |
         Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
         default. What's left out stays. Needs crm write.
+  /v1/crm/{object}/groups:
+    get:
+      description: |
+        `by` is a select, a multi-select, yes/no, or a relation to one record. A select's and a multi-select's
+        groups are its choices in order, each even at 0, and yes/no's are true and false; a multi-select counts
+        a record once in each of its choices. A relation's are the records it names, at most 100, largest
+        first. The records with no value come last, as `null`, for a relation only when there are some.
+      operationId: groupRecords
+      parameters:
+        - $ref: '#/components/parameters/by'
+        - $ref: '#/components/parameters/where'
+        - $ref: '#/components/parameters/q'
+        - $ref: '#/components/parameters/filter'
+      responses:
+        "200":
+          $ref: '#/components/responses/Groups'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: How many of the records a list would give have each of a field's values. Needs crm read.
+    parameters:
+      - $ref: '#/components/parameters/object'
   /v1/crm/objects:
     get:
       operationId: listObjects
@@ -236,6 +291,14 @@ paths:
       - $ref: '#/components/parameters/id'
 components:
   parameters:
+    by:
+      description: The field to group by.
+      in: query
+      name: by
+      required: true
+      schema:
+        example: stage
+        type: string
     field:
       description: A field's name.
       in: path
@@ -266,6 +329,13 @@ components:
       schema:
         format: uuid
         type: string
+    match:
+      description: A unique field the body sends, which makes the create an upsert by its value.
+      in: query
+      name: match
+      schema:
+        example: external_id
+        type: string
     object:
       description: An object's name, such as one of the standard objects.
       in: path
@@ -289,7 +359,67 @@ components:
         maximum: 100
         minimum: 1
         type: integer
+    q:
+      description: |
+        A search of the record's text, emails, phones and links fields: each word somewhere in one of their
+        values, ignoring case. A `q` that's all digits once spaces, `-`, `(`, `)` and a leading `+` are
+        dropped is one phone number, matched without its leading zeros: `0770 123 4567` finds
+        `+9647701234567`. At most 20 words.
+      in: query
+      name: q
+      schema:
+        example: ali hassan
+        type: string
+    sort:
+      description: |
+        Up to three fields, each with `-` for descending: text (ignoring case), numbers, dates, dates and
+        times, yes/no, a select in its choices' order, `created_at` and `updated_at`. A record without a value
+        comes last both ways, and ties are newest first.
+      in: query
+      name: sort
+      schema:
+        example: -priority_score,due_at
+        type: string
+    where:
+      description: |
+        Conditions, after Twenty's REST filters: `field[op]:value`, joined by `and(…)` and `or(…)`, which
+        nest 3 deep, and a comma at the top is `and`. A value is bare (letters, digits, `.`, `-`, `+`, `:`, `@`
+        and `_`) or a JSON string in double quotes; `in` takes a list in brackets, of at most 100. `eq`,
+        `neq` and `in` work on text, numbers, emails, phones, dates, selects, multi-selects, yes/no, links
+        and relations (by a record's ID); `gt`, `gte`, `lt` and `lte` on numbers, dates, dates and times,
+        `created_at` and `updated_at`; `is` takes `null` or `not_null` on every field. On a list, `eq` and
+        `in` match any item, and `neq` matches a record with no item equal. `neq` matches a record with no
+        value. Text and emails ignore case. At most 20 conditions. A bad expression, an operator a field's
+        type doesn't take, or a value its type refuses, is `400` naming it. Encode a `+` as `%2B`.
+      in: query
+      name: where
+      schema:
+        example: and(due_at[lte]:2026-12-21T09:00:00Z,status[neq]:done)
+        type: string
   requestBodies:
+    Batch:
+      content:
+        application/json:
+          schema:
+            properties:
+              dry_run:
+                default: false
+                type: boolean
+              match:
+                description: As createRecord's match, for every record.
+                type: string
+              records:
+                items:
+                  additionalProperties: true
+                  description: A record's fields by name.
+                  type: object
+                maxItems: 100
+                minItems: 1
+                type: array
+            required:
+              - records
+            type: object
+      required: true
     FieldPatch:
       content:
         application/json:
@@ -407,6 +537,19 @@ components:
                     $ref: '#/components/schemas/Field'
                 type: object
       description: The field
+    Groups:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    items:
+                      $ref: '#/components/schemas/Group'
+                    type: array
+                type: object
+      description: Each group's count
     Id:
       content:
         application/json:
@@ -492,6 +635,19 @@ components:
                   - result_info
                 type: object
       description: A page of records
+    Results:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    items:
+                      $ref: '#/components/schemas/Result'
+                    type: array
+                type: object
+      description: Each record's result, in order
     WebhookCreated:
       content:
         application/json:
@@ -780,6 +936,17 @@ components:
         - rich_text
         - relation
       type: string
+    Group:
+      properties:
+        count:
+          type: integer
+        value:
+          description: A choice, true or false, or a record's ID; null for no value.
+          nullable: true
+      required:
+        - value
+        - count
+      type: object
     Links:
       additionalProperties: false
       description: |
@@ -943,6 +1110,21 @@ components:
         - id
         - created_at
         - updated_at
+      type: object
+    Result:
+      properties:
+        created:
+          type: boolean
+        error:
+          $ref: '#/components/schemas/Message'
+        id:
+          description: The record's; none for one a dry run would make.
+          format: uuid
+          type: string
+        index:
+          type: integer
+      required:
+        - index
       type: object
     RichText:
       description: Markdown.

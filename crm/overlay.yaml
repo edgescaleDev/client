@@ -75,3 +75,10 @@ actions:
       pattern: ^[a-z][a-z0-9_]{0,63}$
   - target: $.components.schemas.Name
     remove: true
+  # CreateRecord keeps v0.3.4's arguments, (ctx, object, body), which
+  # callers use: the spec's one parameter for it, match, would add a
+  # CreateRecordParams before the body. Match, in match.go, sends it instead.
+  # A second parameter for createRecord would go with this one: keep it
+  # in step with the spec.
+  - target: "$.paths['/v1/crm/{object}'].post.parameters"
+    remove: true

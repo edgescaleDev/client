@@ -109,6 +109,13 @@ func TestHeaders(t *testing.T) {
 		if b, _ := io.ReadAll(last(r).Body); string(b) != `{"first_name":"Ali","tier":"gold"}` {
 			t.Fatalf("crm's new record sent %s", b)
 		}
+		// Match makes the create an upsert by a unique field.
+		if _, err := client.Decode[crm.Record](c.CRM.CreateRecord(ctx, "companies", crm.CreateRecordJSONRequestBody{"external_id": "t-1"}, crm.Match("external_id"))); err != nil {
+			t.Fatal(err)
+		}
+		if q := last(r); q.URL.String() != "https://k3x9m2q7pa.projects.apisdomain.dev/v1/crm/companies?match=external_id" {
+			t.Fatalf("crm's upsert went to %s", q.URL)
+		}
 	})
 
 	t.Run("a secret, on auth", func(t *testing.T) {
