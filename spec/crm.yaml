@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Edgescale CRM API
   version: 0.1.0
-  x-source: 44ac44c2d02e7beb22a18e32d4a63fb46be0f474
+  x-source: b7a3dd8daa736dcd7c43721a9785009f0dafd54e
 servers:
   - url: https://{uid}.projects.apisdomain.dev
     variables:
@@ -142,6 +142,18 @@ paths:
     parameters:
       - $ref: '#/components/parameters/object'
       - $ref: '#/components/parameters/field'
+    patch:
+      operationId: updateField
+      requestBody:
+        $ref: '#/components/requestBodies/FieldPatch'
+      responses:
+        "200":
+          $ref: '#/components/responses/Field'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: |
+        Change a field: any select's or multi-select's choices, and a custom field's name, required, unique and
+        default. What's left out stays. Needs crm write.
   /v1/crm/objects:
     get:
       operationId: listObjects
@@ -151,6 +163,44 @@ paths:
         default:
           $ref: '#/components/responses/Failure'
       summary: The project's objects, each with its fields. Standard ones first, then custom ones in the order they were added. Needs crm read.
+    post:
+      operationId: addObject
+      requestBody:
+        $ref: '#/components/requestBodies/NewObject'
+      responses:
+        "201":
+          $ref: '#/components/responses/Object'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: |
+        Add a custom object. Its records take the records' routes at once, under its name. It starts with a
+        `name` field, text, which can't be removed. A project has at most 50 custom objects: a 51st is `409`.
+        Needs crm write.
+  /v1/crm/objects/{object}:
+    delete:
+      operationId: removeObject
+      responses:
+        "200":
+          $ref: '#/components/responses/Name'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: |
+        Remove a custom object. Its name is free again, and its records are kept, out of sight. A standard
+        object, or one that another object's relation fields name, is `409`. Needs crm write.
+    parameters:
+      - $ref: '#/components/parameters/object'
+    patch:
+      operationId: updateObject
+      requestBody:
+        $ref: '#/components/requestBodies/ObjectPatch'
+      responses:
+        "200":
+          $ref: '#/components/responses/Object'
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: |
+        Rename a custom object: its name, which its routes and the relations that name it follow, its singular,
+        or both. A standard object is `409`. Needs crm write.
   /v1/crm/webhooks:
     get:
       operationId: listWebhooks
@@ -240,6 +290,18 @@ components:
         minimum: 1
         type: integer
   requestBodies:
+    FieldPatch:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/FieldPatch'
+      description: |
+        What changes. Choices are the whole new list, in order. A value left out is removed: one that records
+        hold, deleted ones included, is `409` unless `replace` maps it, with an error for each such value naming
+        how many hold it, pointing at `/replace/{value}`. Moved records each get an updated event. Tasks' `done` can't be removed. A standard field's name, required, unique and default
+        don't change (`409`). Making a field unique while two live records share a value is `409`. Making it
+        required gives its default to every live record without a value.
+      required: true
     NewField:
       content:
         application/json:
@@ -247,7 +309,22 @@ components:
             $ref: '#/components/schemas/NewField'
       description: |
         A custom field. Its name may not be another of the object's fields', nor `id`, `created_at`,
-        `updated_at` or `deleted_at`. A bad name, type or choices is `422`, pointing at it.
+        `updated_at`, `deleted_at`, `where`, `sort`, `q` or `by`. A bad name, type, choices, objects or default
+        is `422`, pointing at it. An object has at most 100 custom fields: a 101st is `409`.
+      required: true
+    NewObject:
+      content:
+        application/json:
+          schema:
+            properties:
+              name:
+                $ref: '#/components/schemas/Name'
+              singular:
+                $ref: '#/components/schemas/Name'
+            required:
+              - name
+              - singular
+            type: object
       required: true
     NewWebhook:
       content:
@@ -264,6 +341,17 @@ components:
               - url
             type: object
       required: true
+    ObjectPatch:
+      content:
+        application/json:
+          schema:
+            properties:
+              name:
+                $ref: '#/components/schemas/Name'
+              singular:
+                $ref: '#/components/schemas/Name'
+            type: object
+      required: true
     Values:
       content:
         application/json:
@@ -277,7 +365,7 @@ components:
       description: |
         A record's fields by name, its custom ones included. A field the object hasn't, a value its type
         refuses, or a relation to a record it can't name, is `422`, pointing at it. A unique value another live
-        record has is `409`.
+        record has is `409`, pointing at it too.
       required: true
   responses:
     Events:
@@ -352,6 +440,17 @@ components:
                     type: object
                 type: object
       description: Done. The name of what it was done to.
+    Object:
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  result:
+                    $ref: '#/components/schemas/Object'
+                type: object
+      description: The object, with its fields
     Objects:
       content:
         application/json:
@@ -426,6 +525,34 @@ components:
                 type: object
       description: The project's webhook endpoints
   schemas:
+    Choice:
+      description: A value, which records hold and never changes, and its label. A string is both.
+      oneOf:
+        - maxLength: 64
+          minLength: 1
+          type: string
+        - properties:
+            label:
+              description: The value when it's left out.
+              example: Demo / activation
+              maxLength: 64
+              minLength: 1
+              type: string
+            value:
+              example: demo_activation
+              maxLength: 64
+              minLength: 1
+              type: string
+          required:
+            - value
+          type: object
+    Choices:
+      description: A select's or a multi-select's, and only theirs. Each value once.
+      items:
+        $ref: '#/components/schemas/Choice'
+      maxItems: 50
+      minItems: 1
+      type: array
     Company:
       properties:
         domain:
@@ -488,12 +615,9 @@ components:
         name:
           $ref: '#/components/schemas/Text'
         stage:
-          enum:
-            - new
-            - screening
-            - meeting
-            - proposal
-            - customer
+          description: |
+            One of the project's stages: `new`, `screening`, `meeting`, `proposal` and `customer` until it
+            changes them. `objects` lists them, with their labels.
           nullable: true
           type: string
       type: object
@@ -569,17 +693,31 @@ components:
     Field:
       properties:
         choices:
-          description: A select's.
+          description: A select's or a multi-select's values, in order.
           items:
             type: string
           type: array
+        default:
+          description: What a create that leaves the field out gets. null for none.
+          nullable: true
+        labels:
+          additionalProperties:
+            type: string
+          description: Each choice's label, by value.
+          example:
+            demo_activation: Demo / activation
+            new: New
+          type: object
         many:
           description: Whether a relation names many records.
           type: boolean
         name:
           type: string
+        required:
+          description: Never empty.
+          type: boolean
         standard:
-          description: Made with the project. It can't be removed.
+          description: Made with the project or its object. It can't be removed or renamed.
           type: boolean
         to:
           description: The objects a relation names records of.
@@ -596,8 +734,37 @@ components:
         - type
         - standard
         - unique
+        - required
+        - default
+      type: object
+    FieldPatch:
+      additionalProperties: false
+      properties:
+        choices:
+          $ref: '#/components/schemas/Choices'
+        default:
+          description: null clears it.
+          nullable: true
+        name:
+          $ref: '#/components/schemas/Name'
+        replace:
+          additionalProperties:
+            nullable: true
+            type: string
+          description: Each removed value that records hold, to the new choice they take, or null to empty them.
+          example:
+            meeting: null
+            screening: contacting
+          type: object
+        required:
+          type: boolean
+        unique:
+          type: boolean
       type: object
     FieldType:
+      description: |
+        `multi_select` is a list of its choices, each once. `boolean` is `true` or `false`. `links` is a list of
+        `http` or `https` URLs, at most 20 of at most 2,048 characters each, the first the primary.
       enum:
         - text
         - number
@@ -607,6 +774,9 @@ components:
         - date
         - date_time
         - select
+        - multi_select
+        - boolean
+        - links
         - rich_text
         - relation
       type: string
@@ -650,35 +820,37 @@ components:
         - code
         - message
       type: object
+    Name:
+      example: partners
+      pattern: ^[a-z][a-z0-9_]{0,63}$
+      type: string
     NewField:
       additionalProperties: false
       properties:
         choices:
-          description: A select's, and only a select's.
+          $ref: '#/components/schemas/Choices'
+        default:
+          description: A value of the field's type. Never a relation's or a unique field's.
+          nullable: true
+        many:
+          description: A relation that names many records.
+          type: boolean
+        name:
+          $ref: '#/components/schemas/Name'
+        required:
+          description: Needs a default.
+          type: boolean
+        to:
+          description: A relation's objects, the project's own. One, or for one that names many, one or more.
           items:
-            maxLength: 64
-            minLength: 1
             type: string
-          maxItems: 50
           minItems: 1
           type: array
-          uniqueItems: true
-        name:
-          example: nick_name
-          pattern: ^[a-z][a-z0-9_]{0,63}$
-          type: string
         type:
-          enum:
-            - text
-            - number
-            - emails
-            - phones
-            - currency
-            - date
-            - date_time
-            - select
-            - rich_text
-          type: string
+          $ref: '#/components/schemas/FieldType'
+        unique:
+          description: Only a text, number, emails or phones field's.
+          type: boolean
       required:
         - name
         - type
@@ -794,10 +966,9 @@ components:
           nullable: true
           type: string
         status:
-          enum:
-            - todo
-            - in_progress
-            - done
+          description: |
+            One of the project's statuses: `todo`, `in_progress` and `done` until it changes them, and `done`
+            always.
           nullable: true
           type: string
         title:
