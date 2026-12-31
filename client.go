@@ -5,6 +5,12 @@
 //	c, err := client.New("k3x9m2q7pa", client.WithKey(os.Getenv("EDGESCALE_KEY")))
 //	plans, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil))
 //
+// A workspace's billing, at the keys' host, takes one of the workspace's API
+// keys and no uid:
+//
+//	b, err := client.NewBiz(client.WithKey(os.Getenv("EDGESCALE_KEY")))
+//	plans, err := client.Decode[[]billing.Plan](b.Billing.ListPlans(ctx, nil))
+//
 // Each product is a package generated from its public spec, in spec/.
 package client
 
@@ -41,7 +47,7 @@ type options struct {
 }
 
 // WithKey is the project's platform key, eds_ak_…, or eds_ak_test_… for a
-// product's test mode.
+// product's test mode. For NewBiz it's one of the workspace's API keys.
 func WithKey(key string) Option { return func(o *options) { o.key = key } }
 
 // WithServerSecret is a server app's secret, eds_as_…, from the project's Auth
@@ -49,7 +55,8 @@ func WithKey(key string) Option { return func(o *options) { o.key = key } }
 func WithServerSecret(secret string) Option { return func(o *options) { o.secret = secret } }
 
 // WithZone is the zone under the project's hosts: apisdomain.dev unless set,
-// and dev.edgescale.dev for dev.
+// and dev.edgescale.dev for dev. For NewBiz it's the zone under the keys'
+// host: edgescale.dev unless set, and dev.edgescale.dev for dev.
 func WithZone(zone string) Option { return func(o *options) { o.zone = zone } }
 
 // WithHTTPClient sends every call through hc, http.DefaultClient unless set;
@@ -101,6 +108,30 @@ func New(uid string, opts ...Option) (*Client, error) {
 		return nil, err
 	}
 	return &Client{Billing: b, OTP: t, OCR: r, Scan: s, CRM: m, Auth: a}, nil
+}
+
+// Biz is one workspace's apps at the keys' host, each the generated client of
+// its spec.
+type Biz struct {
+	Billing billing.ClientInterface // takes the key
+}
+
+// NewBiz is a client for the workspace a key is for, at the keys' host:
+// api.biz.edgescale.dev, or api.biz.{zone} with WithZone. It needs WithKey and
+// takes no uid: the key says which workspace it's for.
+func NewBiz(opts ...Option) (*Biz, error) {
+	o := &options{zone: "edgescale.dev", hc: http.DefaultClient}
+	for _, opt := range opts {
+		opt(o)
+	}
+	if o.key == "" {
+		return nil, errors.New("client: NewBiz needs WithKey")
+	}
+	b, err := billing.NewClient("https://api.biz."+o.zone, billing.WithHTTPClient(o.hc), billing.WithRequestEditorFn(o.bearer))
+	if err != nil {
+		return nil, err
+	}
+	return &Biz{Billing: b}, nil
 }
 
 // bearer sends the key, which billing, OTP, OCR, scan and CRM take.
