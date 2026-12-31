@@ -1315,6 +1315,91 @@ paths:
         required: true
         schema:
           type: string
+  /v1/billing/webhook-endpoints/{endpoint}/deliveries:
+    get:
+      description: |
+        An event is delivered to each of the workspace's endpoints, and
+        tried again for about three weeks until the endpoint answers
+        2xx. Each delivery says how many times it was tried, what the
+        endpoint last answered, and whether it's waiting, delivered or
+        given up.
+      operationId: listWebhookDeliveries
+      parameters:
+        - description: Only the deliveries in this state.
+          in: query
+          name: state
+          schema:
+            enum:
+              - waiting
+              - delivered
+              - gave_up
+            type: string
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/perPage'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        items:
+                          $ref: '#/components/schemas/WebhookDelivery'
+                        type: array
+                      result_info:
+                        $ref: '#/components/schemas/PageInfo'
+                    required:
+                      - result_info
+                    type: object
+          description: A page of deliveries, newest event first
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: List how an endpoint's deliveries are going
+    parameters:
+      - in: path
+        name: endpoint
+        required: true
+        schema:
+          type: string
+  /v1/billing/webhook-endpoints/{endpoint}/deliveries/{event}/send:
+    parameters:
+      - in: path
+        name: endpoint
+        required: true
+        schema:
+          type: string
+      - description: The event's ID.
+        in: path
+        name: event
+        required: true
+        schema:
+          type: string
+    post:
+      description: |
+        Posts the event while the request waits, for up to 15 seconds,
+        and answers with the delivery as it then stands: a `200`
+        whatever the endpoint said, with its answer in `status` and
+        `error`. It sends any delivery, an accepted one too, with the
+        event's own `webhook-id`. It counts as an attempt, and leaves
+        the next automatic one where it was.
+      operationId: sendWebhookDelivery
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - properties:
+                      result:
+                        $ref: '#/components/schemas/WebhookDelivery'
+                    type: object
+          description: The delivery, after the send
+        default:
+          $ref: '#/components/responses/Failure'
+      summary: Send a delivery to its endpoint now
 components:
   parameters:
     appId:
@@ -2654,6 +2739,51 @@ components:
       required:
         - price
       type: object
+    WebhookDelivery:
+      properties:
+        attempted_at:
+          format: date-time
+          type: string
+        attempts:
+          type: integer
+        delivered_at:
+          format: date-time
+          type: string
+        error:
+          description: Why the last send wasn't accepted; absent when it was.
+          type: string
+        event:
+          description: The event's ID, which is its webhook-id.
+          type: string
+        event_at:
+          format: date-time
+          type: string
+        gave_up_at:
+          format: date-time
+          type: string
+        next_attempt_at:
+          description: Only while waiting.
+          format: date-time
+          type: string
+        state:
+          enum:
+            - waiting
+            - delivered
+            - gave_up
+          type: string
+        status:
+          description: The endpoint's last answer; absent when it gave none.
+          type: integer
+        type:
+          example: invoice.paid
+          type: string
+      required:
+        - event
+        - type
+        - event_at
+        - state
+        - attempts
+      type: object
     WebhookEndpoint:
       properties:
         created_at:
@@ -2661,12 +2791,35 @@ components:
           type: string
         id:
           type: string
+        last_attempt:
+          description: The endpoint's last attempt, of any delivery; absent before the first.
+          properties:
+            at:
+              format: date-time
+              type: string
+            error:
+              description: Why it wasn't accepted; absent when it was.
+              type: string
+            status:
+              description: The endpoint's answer; absent when it gave none.
+              type: integer
+          required:
+            - at
+          type: object
         url:
+          type: string
+        waiting:
+          description: Deliveries not accepted yet. 0 when the endpoint is working.
+          type: integer
+        waiting_since:
+          description: The oldest waiting delivery's event.
+          format: date-time
           type: string
       required:
         - id
         - url
         - created_at
+        - waiting
       type: object
   securitySchemes:
     apiKey:
