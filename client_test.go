@@ -47,6 +47,35 @@ type tracked struct {
 
 func (b *tracked) Close() error { b.closed = true; return nil }
 
+// TestBiz checks that a workspace's key goes to the keys' host, with no uid in
+// it, and that NewBiz refuses to start without a key.
+func TestBiz(t *testing.T) {
+	ctx := context.Background()
+	for zone, want := range map[string]string{
+		"":                  "https://api.biz.edgescale.dev/v1/billing/plans",
+		"dev.edgescale.dev": "https://api.biz.dev.edgescale.dev/v1/billing/plans",
+	} {
+		r := &recorder{status: 200, body: ok}
+		opts := []client.Option{client.WithKey("eds_ak_one"), client.WithHTTPClient(&http.Client{Transport: r})}
+		if zone != "" {
+			opts = append(opts, client.WithZone(zone))
+		}
+		b, err := client.NewBiz(opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Decode[[]billing.Plan](b.Billing.ListPlans(ctx, nil)); err != nil {
+			t.Fatal(err)
+		}
+		if q := r.reqs[0]; q.URL.String() != want || q.Header.Get("Authorization") != "Bearer eds_ak_one" {
+			t.Fatalf("billing got %s with %q, want %s", q.URL, q.Header.Get("Authorization"), want)
+		}
+	}
+	if _, err := client.NewBiz(client.WithServerSecret("eds_as_one")); err == nil {
+		t.Fatal("NewBiz started without a key")
+	}
+}
+
 // TestHeaders checks where each product's calls go, and that each gets the
 // credential it takes: the key on billing, OTP, OCR and scan; the server secret
 // as the bearer on auth's server API and as Edgescale-Server-Secret on the rest.

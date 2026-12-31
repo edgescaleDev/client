@@ -34,6 +34,22 @@ return an `*http.Response`. `client.Decode` reads the answer into the type you n
 - **A test key, `eds_ak_test_…`,** is for a product's test mode, such as OTP's test numbers. Billing, OCR, scan and CRM
   have no test mode, and refuse one with a 403.
 
+## A workspace's key
+
+Billing for a workspace at `biz.edgescale.dev` takes one of the workspace's API keys, made in its settings with
+access to Billing, and no uid: the key says which workspace it's for.
+
+```go
+b, err := client.NewBiz(client.WithKey(os.Getenv("EDGESCALE_KEY")))
+if err != nil {
+	return err
+}
+plans, err := client.Decode[[]billing.Plan](b.Billing.ListPlans(ctx, nil))
+```
+
+Every call goes to `api.biz.edgescale.dev`. The calls and their types are the same as a project's: only the
+constructor differs. An environment, such as staging, is a workspace of its own, with its own keys.
+
 ## OCR
 
 OCR reads an image or a PDF and answers a prompt about it. Send an `https` URL to the file, such as a presigned one:
