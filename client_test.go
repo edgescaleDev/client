@@ -76,6 +76,56 @@ func TestBiz(t *testing.T) {
 	}
 }
 
+// TestWebhookDeliveries: an endpoint's deliveries are listed by state and
+// one is sent now, at the keys' host, and both answers decode with what an
+// answer leaves out left nil.
+func TestWebhookDeliveries(t *testing.T) {
+	ctx := context.Background()
+	r := &recorder{status: 200, body: `{"success":true,"errors":[],"messages":[],
+		"result":[{"event":"0193f0e2-0000-7000-8000-000000000001","type":"invoice.paid","event_at":"2026-12-27T00:00:02Z",
+			"state":"waiting","attempts":16,"status":401,"error":"401 Unauthorized",
+			"attempted_at":"2026-12-31T01:44:00Z","next_attempt_at":"2026-12-31T19:44:00Z"}],
+		"result_info":{"page":1,"per_page":20,"count":1,"total_count":1,"total_pages":1}}`}
+	b, err := client.NewBiz(client.WithKey("eds_ak_one"), client.WithHTTPClient(&http.Client{Transport: r}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := billing.ListWebhookDeliveriesParamsStateWaiting
+	a, err := client.Read[[]billing.WebhookDelivery](b.Billing.ListWebhookDeliveries(ctx, "ep-1", &billing.ListWebhookDeliveriesParams{State: &waiting}))
+	if err != nil || len(a.Result) != 1 || a.Page == nil || a.Page.TotalCount != 1 {
+		t.Fatalf("%+v, %v", a, err)
+	}
+	if d := a.Result[0]; d.State != "waiting" || d.Attempts != 16 || d.Status == nil || *d.Status != 401 || d.Error == nil ||
+		d.NextAttemptAt == nil || d.NextAttemptAt.Hour() != 19 || d.DeliveredAt != nil || d.GaveUpAt != nil {
+		t.Errorf("the delivery is %+v", d)
+	}
+	if got, want := r.reqs[0].URL.String(), "https://api.biz.edgescale.dev/v1/billing/webhook-endpoints/ep-1/deliveries?state=waiting"; got != want {
+		t.Errorf("listed at %s, want %s", got, want)
+	}
+
+	r.body = `{"success":true,"errors":[],"messages":[],"result":{"event":"0193f0e2-0000-7000-8000-000000000001",
+		"type":"invoice.paid","event_at":"2026-12-27T00:00:02Z","state":"delivered","attempts":17,"status":200,
+		"attempted_at":"2026-12-31T12:00:00Z","delivered_at":"2026-12-31T12:00:00Z"}}`
+	d, err := client.Decode[billing.WebhookDelivery](b.Billing.SendWebhookDelivery(ctx, "ep-1", "0193f0e2-0000-7000-8000-000000000001"))
+	if err != nil || d.State != "delivered" || d.Error != nil || d.DeliveredAt == nil || d.NextAttemptAt != nil {
+		t.Errorf("sent: %+v, %v", d, err)
+	}
+	if q := r.reqs[1]; q.Method != "POST" ||
+		q.URL.String() != "https://api.biz.edgescale.dev/v1/billing/webhook-endpoints/ep-1/deliveries/0193f0e2-0000-7000-8000-000000000001/send" {
+		t.Errorf("sent with %s %s", q.Method, q.URL)
+	}
+
+	r.body = `{"success":true,"errors":[],"messages":[],"result":[
+		{"id":"ep-1","url":"https://example.com/hooks","created_at":"2026-12-14T00:00:00Z","waiting":2,
+			"waiting_since":"2026-12-27T00:00:02Z","last_attempt":{"at":"2026-12-31T01:44:00Z","status":401,"error":"401 Unauthorized"}},
+		{"id":"ep-2","url":"https://example.com/other","created_at":"2026-12-24T00:00:00Z","waiting":0}]}`
+	eps, err := client.Decode[[]billing.WebhookEndpoint](b.Billing.ListWebhookEndpoints(ctx))
+	if err != nil || len(eps) != 2 || eps[0].Waiting != 2 || eps[0].WaitingSince == nil || eps[0].LastAttempt == nil ||
+		eps[0].LastAttempt.Status == nil || *eps[0].LastAttempt.Status != 401 || eps[1].Waiting != 0 || eps[1].LastAttempt != nil {
+		t.Errorf("the endpoints: %+v, %v", eps, err)
+	}
+}
+
 // TestHeaders checks where each product's calls go, and that each gets the
 // credential it takes: the key on billing, OTP, OCR and scan; the server secret
 // as the bearer on auth's server API and as Edgescale-Server-Secret on the rest.

@@ -585,6 +585,27 @@ func (e SubscriptionBodyChange) Valid() bool {
 	}
 }
 
+// Defines values for WebhookDeliveryState.
+const (
+	WebhookDeliveryStateDelivered WebhookDeliveryState = "delivered"
+	WebhookDeliveryStateGaveUp    WebhookDeliveryState = "gave_up"
+	WebhookDeliveryStateWaiting   WebhookDeliveryState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the WebhookDeliveryState enum.
+func (e WebhookDeliveryState) Valid() bool {
+	switch e {
+	case WebhookDeliveryStateDelivered:
+		return true
+	case WebhookDeliveryStateGaveUp:
+		return true
+	case WebhookDeliveryStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListInvoicesParamsStatus.
 const (
 	ListInvoicesParamsStatusIssued ListInvoicesParamsStatus = "issued"
@@ -600,6 +621,27 @@ func (e ListInvoicesParamsStatus) Valid() bool {
 	case ListInvoicesParamsStatusPaid:
 		return true
 	case ListInvoicesParamsStatusVoided:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWebhookDeliveriesParamsState.
+const (
+	ListWebhookDeliveriesParamsStateDelivered ListWebhookDeliveriesParamsState = "delivered"
+	ListWebhookDeliveriesParamsStateGaveUp    ListWebhookDeliveriesParamsState = "gave_up"
+	ListWebhookDeliveriesParamsStateWaiting   ListWebhookDeliveriesParamsState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ListWebhookDeliveriesParamsState enum.
+func (e ListWebhookDeliveriesParamsState) Valid() bool {
+	switch e {
+	case ListWebhookDeliveriesParamsStateDelivered:
+		return true
+	case ListWebhookDeliveriesParamsStateGaveUp:
+		return true
+	case ListWebhookDeliveriesParamsStateWaiting:
 		return true
 	default:
 		return false
@@ -1078,9 +1120,26 @@ type NewWebhookEndpoint struct {
 	CreatedAt time.Time `json:"created_at"`
 	Id        string    `json:"id"`
 
+	// LastAttempt The endpoint's last attempt, of any delivery; absent before the first.
+	LastAttempt *struct {
+		At time.Time `json:"at"`
+
+		// Error Why it wasn't accepted; absent when it was.
+		Error *string `json:"error,omitempty"`
+
+		// Status The endpoint's answer; absent when it gave none.
+		Status *int `json:"status,omitempty"`
+	} `json:"last_attempt,omitempty"`
+
 	// Secret Example: whsec_…
 	Secret string `json:"secret"`
 	Url    string `json:"url"`
+
+	// Waiting Deliveries not accepted yet. 0 when the endpoint is working.
+	Waiting int `json:"waiting"`
+
+	// WaitingSince The oldest waiting delivery's event.
+	WaitingSince *time.Time `json:"waiting_since,omitempty"`
 }
 
 // PageInfo defines model for PageInfo.
@@ -1527,11 +1586,56 @@ type Tier struct {
 	UpTo *int64 `json:"up_to,omitempty"`
 }
 
+// WebhookDelivery defines model for WebhookDelivery.
+type WebhookDelivery struct {
+	AttemptedAt *time.Time `json:"attempted_at,omitempty"`
+	Attempts    int        `json:"attempts"`
+	DeliveredAt *time.Time `json:"delivered_at,omitempty"`
+
+	// Error Why the last send wasn't accepted; absent when it was.
+	Error *string `json:"error,omitempty"`
+
+	// Event The event's ID, which is its webhook-id.
+	Event    string     `json:"event"`
+	EventAt  time.Time  `json:"event_at"`
+	GaveUpAt *time.Time `json:"gave_up_at,omitempty"`
+
+	// NextAttemptAt Only while waiting.
+	NextAttemptAt *time.Time           `json:"next_attempt_at,omitempty"`
+	State         WebhookDeliveryState `json:"state"`
+
+	// Status The endpoint's last answer; absent when it gave none.
+	Status *int `json:"status,omitempty"`
+
+	// Type Example: invoice.paid
+	Type string `json:"type"`
+}
+
+// WebhookDeliveryState defines model for WebhookDelivery.State.
+type WebhookDeliveryState string
+
 // WebhookEndpoint defines model for WebhookEndpoint.
 type WebhookEndpoint struct {
 	CreatedAt time.Time `json:"created_at"`
 	Id        string    `json:"id"`
-	Url       string    `json:"url"`
+
+	// LastAttempt The endpoint's last attempt, of any delivery; absent before the first.
+	LastAttempt *struct {
+		At time.Time `json:"at"`
+
+		// Error Why it wasn't accepted; absent when it was.
+		Error *string `json:"error,omitempty"`
+
+		// Status The endpoint's answer; absent when it gave none.
+		Status *int `json:"status,omitempty"`
+	} `json:"last_attempt,omitempty"`
+	Url string `json:"url"`
+
+	// Waiting Deliveries not accepted yet. 0 when the endpoint is working.
+	Waiting int `json:"waiting"`
+
+	// WaitingSince The oldest waiting delivery's event.
+	WaitingSince *time.Time `json:"waiting_since,omitempty"`
 }
 
 // AppId defines model for appId.
@@ -1671,6 +1775,17 @@ type AddWebhookEndpointJSONBody struct {
 	// Url An https URL on the public internet.
 	Url string `json:"url"`
 }
+
+// ListWebhookDeliveriesParams defines parameters for ListWebhookDeliveries.
+type ListWebhookDeliveriesParams struct {
+	// State Only the deliveries in this state.
+	State   *ListWebhookDeliveriesParamsState `form:"state,omitempty" json:"state,omitempty"`
+	Page    *Page                             `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *PerPage                          `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// ListWebhookDeliveriesParamsState defines parameters for ListWebhookDeliveries.
+type ListWebhookDeliveriesParamsState string
 
 // PutAppForwardJSONRequestBody defines body for PutAppForward for application/json ContentType.
 type PutAppForwardJSONRequestBody PutAppForwardJSONBody
@@ -2452,6 +2567,29 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /v1/billing/webhook-endpoints/{endpoint} (the `RemoveWebhookEndpoint` operationId).
 	RemoveWebhookEndpoint(ctx context.Context, endpoint string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWebhookDeliveries List how an endpoint's deliveries are going
+	//
+	// An event is delivered to each of the workspace's endpoints, and
+	// tried again for about three weeks until the endpoint answers
+	// 2xx. Each delivery says how many times it was tried, what the
+	// endpoint last answered, and whether it's waiting, delivered or
+	// given up.
+	//
+	// Corresponds with GET /v1/billing/webhook-endpoints/{endpoint}/deliveries (the `ListWebhookDeliveries` operationId).
+	ListWebhookDeliveries(ctx context.Context, endpoint string, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendWebhookDelivery Send a delivery to its endpoint now
+	//
+	// Posts the event while the request waits, for up to 15 seconds,
+	// and answers with the delivery as it then stands: a `200`
+	// whatever the endpoint said, with its answer in `status` and
+	// `error`. It sends any delivery, an accepted one too, with the
+	// event's own `webhook-id`. It counts as an attempt, and leaves
+	// the next automatic one where it was.
+	//
+	// Corresponds with POST /v1/billing/webhook-endpoints/{endpoint}/deliveries/{event}/send (the `SendWebhookDelivery` operationId).
+	SendWebhookDelivery(ctx context.Context, endpoint string, event string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListApps List the payment apps a project can install, with its installs
@@ -3824,6 +3962,49 @@ func (c *Client) AddWebhookEndpoint(ctx context.Context, body AddWebhookEndpoint
 // Corresponds with DELETE /v1/billing/webhook-endpoints/{endpoint} (the `RemoveWebhookEndpoint` operationId).
 func (c *Client) RemoveWebhookEndpoint(ctx context.Context, endpoint string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveWebhookEndpointRequest(c.Server, endpoint)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWebhookDeliveries List how an endpoint's deliveries are going
+//
+// An event is delivered to each of the workspace's endpoints, and
+// tried again for about three weeks until the endpoint answers
+// 2xx. Each delivery says how many times it was tried, what the
+// endpoint last answered, and whether it's waiting, delivered or
+// given up.
+//
+// Corresponds with GET /v1/billing/webhook-endpoints/{endpoint}/deliveries (the `ListWebhookDeliveries` operationId).
+func (c *Client) ListWebhookDeliveries(ctx context.Context, endpoint string, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWebhookDeliveriesRequest(c.Server, endpoint, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendWebhookDelivery Send a delivery to its endpoint now
+//
+// Posts the event while the request waits, for up to 15 seconds,
+// and answers with the delivery as it then stands: a `200`
+// whatever the endpoint said, with its answer in `status` and
+// `error`. It sends any delivery, an accepted one too, with the
+// event's own `webhook-id`. It counts as an attempt, and leaves
+// the next automatic one where it was.
+//
+// Corresponds with POST /v1/billing/webhook-endpoints/{endpoint}/deliveries/{event}/send (the `SendWebhookDelivery` operationId).
+func (c *Client) SendWebhookDelivery(ctx context.Context, endpoint string, event string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendWebhookDeliveryRequest(c.Server, endpoint, event)
 	if err != nil {
 		return nil, err
 	}
@@ -6167,6 +6348,132 @@ func NewRemoveWebhookEndpointRequest(server string, endpoint string) (*http.Requ
 	return req, nil
 }
 
+// NewListWebhookDeliveriesRequest constructs an http.Request for the ListWebhookDeliveries method
+func NewListWebhookDeliveriesRequest(server string, endpoint string, params *ListWebhookDeliveriesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "endpoint", endpoint, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/billing/webhook-endpoints/%s/deliveries", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PerPage != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "per_page", *params.PerPage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSendWebhookDeliveryRequest constructs an http.Request for the SendWebhookDelivery method
+func NewSendWebhookDeliveryRequest(server string, endpoint string, event string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "endpoint", endpoint, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "event", event, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/billing/webhook-endpoints/%s/deliveries/%s/send", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -6930,6 +7237,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /v1/billing/webhook-endpoints/{endpoint} (the `RemoveWebhookEndpoint` operationId).
 	RemoveWebhookEndpointWithResponse(ctx context.Context, endpoint string, reqEditors ...RequestEditorFn) (*RemoveWebhookEndpointResponse, error)
+
+	// ListWebhookDeliveriesWithResponse List how an endpoint's deliveries are going
+	//
+	// An event is delivered to each of the workspace's endpoints, and
+	// tried again for about three weeks until the endpoint answers
+	// 2xx. Each delivery says how many times it was tried, what the
+	// endpoint last answered, and whether it's waiting, delivered or
+	// given up.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/billing/webhook-endpoints/{endpoint}/deliveries (the `ListWebhookDeliveries` operationId).
+	ListWebhookDeliveriesWithResponse(ctx context.Context, endpoint string, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*ListWebhookDeliveriesResponse, error)
+
+	// SendWebhookDeliveryWithResponse Send a delivery to its endpoint now
+	//
+	// Posts the event while the request waits, for up to 15 seconds,
+	// and answers with the delivery as it then stands: a `200`
+	// whatever the endpoint said, with its answer in `status` and
+	// `error`. It sends any delivery, an accepted one too, with the
+	// event's own `webhook-id`. It counts as an attempt, and leaves
+	// the next automatic one where it was.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/billing/webhook-endpoints/{endpoint}/deliveries/{event}/send (the `SendWebhookDelivery` operationId).
+	SendWebhookDeliveryWithResponse(ctx context.Context, endpoint string, event string, reqEditors ...RequestEditorFn) (*SendWebhookDeliveryResponse, error)
 }
 
 type ListAppsResponse struct {
@@ -10153,6 +10487,132 @@ func (r RemoveWebhookEndpointResponse) ContentType() string {
 	return ""
 }
 
+type ListWebhookDeliveriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Errors     []Message         `json:"errors"`
+		Messages   []Message         `json:"messages"`
+		Result     []WebhookDelivery `json:"result"`
+		ResultInfo PageInfo          `json:"result_info"`
+
+		// Success True on a 2xx and false otherwise.
+		Success bool `json:"success"`
+	}
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWebhookDeliveriesResponse) GetJSON200() *struct {
+	Errors     []Message         `json:"errors"`
+	Messages   []Message         `json:"messages"`
+	Result     []WebhookDelivery `json:"result"`
+	ResultInfo PageInfo          `json:"result_info"`
+
+	// Success True on a 2xx and false otherwise.
+	Success bool `json:"success"`
+} {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListWebhookDeliveriesResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWebhookDeliveriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWebhookDeliveriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWebhookDeliveriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWebhookDeliveriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendWebhookDeliveryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Errors   []Message       `json:"errors"`
+		Messages []Message       `json:"messages"`
+		Result   WebhookDelivery `json:"result"`
+
+		// Success True on a 2xx and false otherwise.
+		Success bool `json:"success"`
+	}
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Failure
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SendWebhookDeliveryResponse) GetJSON200() *struct {
+	Errors   []Message       `json:"errors"`
+	Messages []Message       `json:"messages"`
+	Result   WebhookDelivery `json:"result"`
+
+	// Success True on a 2xx and false otherwise.
+	Success bool `json:"success"`
+} {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SendWebhookDeliveryResponse) GetJSONDefault() *Failure {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SendWebhookDeliveryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendWebhookDeliveryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendWebhookDeliveryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendWebhookDeliveryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListAppsWithResponse List the payment apps a project can install, with its installs
 //
 // Returns a wrapper object for the known response body format(s).
@@ -11309,6 +11769,45 @@ func (c *ClientWithResponses) RemoveWebhookEndpointWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseRemoveWebhookEndpointResponse(rsp)
+}
+
+// ListWebhookDeliveriesWithResponse List how an endpoint's deliveries are going
+//
+// An event is delivered to each of the workspace's endpoints, and
+// tried again for about three weeks until the endpoint answers
+// 2xx. Each delivery says how many times it was tried, what the
+// endpoint last answered, and whether it's waiting, delivered or
+// given up.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/billing/webhook-endpoints/{endpoint}/deliveries (the `ListWebhookDeliveries` operationId).
+func (c *ClientWithResponses) ListWebhookDeliveriesWithResponse(ctx context.Context, endpoint string, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*ListWebhookDeliveriesResponse, error) {
+	rsp, err := c.ListWebhookDeliveries(ctx, endpoint, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWebhookDeliveriesResponse(rsp)
+}
+
+// SendWebhookDeliveryWithResponse Send a delivery to its endpoint now
+//
+// Posts the event while the request waits, for up to 15 seconds,
+// and answers with the delivery as it then stands: a `200`
+// whatever the endpoint said, with its answer in `status` and
+// `error`. It sends any delivery, an accepted one too, with the
+// event's own `webhook-id`. It counts as an attempt, and leaves
+// the next automatic one where it was.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/billing/webhook-endpoints/{endpoint}/deliveries/{event}/send (the `SendWebhookDelivery` operationId).
+func (c *ClientWithResponses) SendWebhookDeliveryWithResponse(ctx context.Context, endpoint string, event string, reqEditors ...RequestEditorFn) (*SendWebhookDeliveryResponse, error) {
+	rsp, err := c.SendWebhookDelivery(ctx, endpoint, event, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendWebhookDeliveryResponse(rsp)
 }
 
 // ParseListAppsResponse parses an HTTP response from a ListAppsWithResponse call
@@ -13387,6 +13886,87 @@ func ParseRemoveWebhookEndpointResponse(rsp *http.Response) (*RemoveWebhookEndpo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Done
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWebhookDeliveriesResponse parses an HTTP response from a ListWebhookDeliveriesWithResponse call
+func ParseListWebhookDeliveriesResponse(rsp *http.Response) (*ListWebhookDeliveriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWebhookDeliveriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Errors     []Message         `json:"errors"`
+			Messages   []Message         `json:"messages"`
+			Result     []WebhookDelivery `json:"result"`
+			ResultInfo PageInfo          `json:"result_info"`
+
+			// Success True on a 2xx and false otherwise.
+			Success bool `json:"success"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Failure
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendWebhookDeliveryResponse parses an HTTP response from a SendWebhookDeliveryWithResponse call
+func ParseSendWebhookDeliveryResponse(rsp *http.Response) (*SendWebhookDeliveryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendWebhookDeliveryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Errors   []Message       `json:"errors"`
+			Messages []Message       `json:"messages"`
+			Result   WebhookDelivery `json:"result"`
+
+			// Success True on a 2xx and false otherwise.
+			Success bool `json:"success"`
+		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

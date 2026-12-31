@@ -268,6 +268,21 @@ if err := wh.Verify(body, r.Header); err != nil {
 }
 ```
 
+How an endpoint's deliveries are going, and sending one again once your endpoint is fixed, with a workspace's key
+(`client.NewBiz`):
+
+```go
+eps, err := client.Decode[[]billing.WebhookEndpoint](b.Billing.ListWebhookEndpoints(ctx))
+// eps[0].Waiting is how many deliveries the endpoint hasn't accepted yet; eps[0].LastAttempt is what it last answered
+
+waiting := billing.ListWebhookDeliveriesParamsStateWaiting
+ds, err := client.Decode[[]billing.WebhookDelivery](b.Billing.ListWebhookDeliveries(ctx, eps[0].Id,
+	&billing.ListWebhookDeliveriesParams{State: &waiting}))
+
+d, err := client.Decode[billing.WebhookDelivery](b.Billing.SendWebhookDelivery(ctx, eps[0].Id, ds[0].Event))
+// d.State is "delivered" once your endpoint answered 2xx; otherwise d.Status and d.Error say what it answered
+```
+
 ## The specs
 
 [`spec/`](spec) holds each product's public spec, in OpenAPI 3.0. The packages are generated from them with
