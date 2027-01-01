@@ -48,7 +48,7 @@ type tracked struct {
 func (b *tracked) Close() error { b.closed = true; return nil }
 
 // TestBiz checks that a workspace's key goes to the keys' host, with no uid in
-// it, and that NewBiz refuses to start without a key.
+// it, for billing and for the CRM, and that NewBiz refuses to start without a key.
 func TestBiz(t *testing.T) {
 	ctx := context.Background()
 	for zone, want := range map[string]string{
@@ -69,6 +69,13 @@ func TestBiz(t *testing.T) {
 		}
 		if q := r.reqs[0]; q.URL.String() != want || q.Header.Get("Authorization") != "Bearer eds_ak_one" {
 			t.Fatalf("billing got %s with %q, want %s", q.URL, q.Header.Get("Authorization"), want)
+		}
+		want = strings.Replace(want, "/billing/plans", "/crm/contacts", 1)
+		if _, err := client.Decode[[]crm.Record](b.CRM.ListRecords(ctx, "contacts", nil)); err != nil {
+			t.Fatal(err)
+		}
+		if q := r.reqs[1]; q.URL.String() != want || q.Header.Get("Authorization") != "Bearer eds_ak_one" {
+			t.Fatalf("the CRM got %s with %q, want %s", q.URL, q.Header.Get("Authorization"), want)
 		}
 	}
 	if _, err := client.NewBiz(client.WithServerSecret("eds_as_one")); err == nil {
