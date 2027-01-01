@@ -5,8 +5,8 @@
 //	c, err := client.New("k3x9m2q7pa", client.WithKey(os.Getenv("EDGESCALE_KEY")))
 //	plans, err := client.Decode[[]billing.Plan](c.Billing.ListPlans(ctx, nil))
 //
-// A workspace's billing, at the keys' host, takes one of the workspace's API
-// keys and no uid:
+// A workspace's billing and CRM, at the keys' host, take one of the
+// workspace's API keys and no uid:
 //
 //	b, err := client.NewBiz(client.WithKey(os.Getenv("EDGESCALE_KEY")))
 //	plans, err := client.Decode[[]billing.Plan](b.Billing.ListPlans(ctx, nil))
@@ -114,6 +114,7 @@ func New(uid string, opts ...Option) (*Client, error) {
 // its spec.
 type Biz struct {
 	Billing billing.ClientInterface // takes the key
+	CRM     crm.ClientInterface     // takes the key
 }
 
 // NewBiz is a client for the workspace a key is for, at the keys' host:
@@ -127,11 +128,16 @@ func NewBiz(opts ...Option) (*Biz, error) {
 	if o.key == "" {
 		return nil, errors.New("client: NewBiz needs WithKey")
 	}
-	b, err := billing.NewClient("https://api.biz."+o.zone, billing.WithHTTPClient(o.hc), billing.WithRequestEditorFn(o.bearer))
+	host := "https://api.biz." + o.zone
+	b, err := billing.NewClient(host, billing.WithHTTPClient(o.hc), billing.WithRequestEditorFn(o.bearer))
 	if err != nil {
 		return nil, err
 	}
-	return &Biz{Billing: b}, nil
+	m, err := crm.NewClient(host, crm.WithHTTPClient(o.hc), crm.WithRequestEditorFn(o.bearer))
+	if err != nil {
+		return nil, err
+	}
+	return &Biz{Billing: b, CRM: m}, nil
 }
 
 // bearer sends the key, which billing, OTP, OCR, scan and CRM take.

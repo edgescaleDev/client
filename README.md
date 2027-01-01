@@ -36,8 +36,8 @@ return an `*http.Response`. `client.Decode` reads the answer into the type you n
 
 ## A workspace's key
 
-Billing for a workspace at `biz.edgescale.dev` takes one of the workspace's API keys, made in its settings with
-access to Billing, and no uid: the key says which workspace it's for.
+Billing and the CRM for a workspace at `biz.edgescale.dev` take one of the workspace's API keys, made in its
+settings with access to the app, and no uid: the key says which workspace it's for.
 
 ```go
 b, err := client.NewBiz(client.WithKey(os.Getenv("EDGESCALE_KEY")))
@@ -45,10 +45,12 @@ if err != nil {
 	return err
 }
 plans, err := client.Decode[[]billing.Plan](b.Billing.ListPlans(ctx, nil))
+contacts, err := client.Decode[[]crm.Record](b.CRM.ListRecords(ctx, "contacts", nil))
 ```
 
 Every call goes to `api.biz.edgescale.dev`. The calls and their types are the same as a project's: only the
-constructor differs. An environment, such as staging, is a workspace of its own, with its own keys.
+constructor differs. An environment, such as staging, is a workspace of its own, with its own keys. A workspace's
+CRM is made on its first call, with the five standard objects.
 
 ## OCR
 
